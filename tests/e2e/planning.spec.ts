@@ -1,0 +1,115 @@
+import { expect, test, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+
+const tab = (p: Page, name: string) => p.locator('nav').getByRole('button', { name }).click()
+const checkbox = (p: Page, name: string) => p.getByRole('checkbox', { name })
+
+async function planFirstDay(p: Page, dish: string) {
+  await tab(p, 'Plan')
+  await p.getByRole('button', { name: '+ Dodaj obiad' }).first().click()
+  await p.getByRole('button', { name: dish }).click()
+  await expect(p.getByRole('button', { name: dish, exact: true })).toBeVisible()
+}
+
+test('od dania do zapasów i z powrotem', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto('./')
+  await page.getByRole('button', { name: 'Dodaj dania' }).click()
+
+  // własne danie: nowy składnik liczony i przyprawa
+  await page.getByRole('button', { name: 'Dodaj danie' }).click()
+  await page.getByLabel('Nazwa').fill('Makaron z serem')
+  await page.getByLabel('Składnik 1').fill('Makaron')
+  await page.getByLabel('Ilość 1').fill('400')
+  await page.getByLabel('Składnik 2').fill('Sól')
+  await page.getByRole('button', { name: 'Zapisz danie' }).click()
+  await expect(page.getByRole('heading', { name: 'Makaron z serem' })).toBeVisible()
+  await expect(page.getByText('do smaku', { exact: true })).toBeVisible()
+
+  // zapas 100 g zmniejsza zakupy do 300 g
+  await tab(page, 'Zapasy')
+  await page.getByLabel('Produkt', { exact: true }).fill('makaron')
+  await page.getByLabel('Ilość', { exact: true }).fill('10')
+  await page.getByLabel('Jednostka').selectOption('dag')
+  await page.getByRole('button', { name: 'Dodaj', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Zmień ilość: Makaron, 100 g' })).toBeVisible()
+
+  await planFirstDay(page, 'Makaron z serem')
+  await page.getByRole('button', { name: 'Zobacz listę zakupów' }).click()
+  await expect(page.getByText('300 g')).toBeVisible()
+
+  // kupiono więcej niż trzeba
+  await checkbox(page, 'Makaron').click()
+  await checkbox(page, 'Sól').click()
+  await expect(page.getByText('Wszystko kupione.')).toBeVisible()
+  await page.getByRole('button', { name: 'Zmień: Makaron' }).click()
+  await page.getByLabel('Ilość produktu').fill('500')
+  await page.getByRole('button', { name: 'Zapisz' }).click()
+  await page.getByRole('button', { name: 'Zakończ zakupy' }).click()
+  await expect(page.getByText('Masz w domu wszystko')).toBeVisible()
+
+  // „Nie mam” zwraca produkt na listę, „Cofnij” przywraca zapas
+  await page.getByText('Masz już w domu (2)').click()
+  await page.getByRole('button', { name: 'Nie mam: Sól' }).click()
+  await expect(checkbox(page, 'Sól')).toBeVisible()
+  await page.getByRole('button', { name: 'Cofnij' }).click()
+  await expect(checkbox(page, 'Sól')).toHaveCount(0)
+
+  // ugotowane: 600 - 400 = 200, cofnięcie oddaje składniki
+  await tab(page, 'Plan')
+  await page.getByRole('button', { name: 'Ugotowane' }).click()
+  await tab(page, 'Zapasy')
+  await expect(page.getByRole('button', { name: 'Makaron, 200 g' })).toBeVisible()
+  await tab(page, 'Plan')
+  await page.getByRole('button', { name: 'Cofnij ugotowanie' }).click()
+  await tab(page, 'Zapasy')
+  await expect(page.getByRole('button', { name: 'Makaron, 600 g' })).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('przykładowe dania, porcje i zmiana okresu', async ({ page }) => {
+  await page.goto('./#/dania')
+  await page.getByRole('button', { name: 'Wstaw 9 przykładowych dań' }).click()
+  await planFirstDay(page, 'Spaghetti bolognese')
+  await page.getByRole('button', { name: 'Więcej porcji' }).click()
+  await tab(page, 'Zakupy')
+  await expect(page.getByText('2 opak. (500 g)')).toBeVisible() // 625 g mięsa
+  await tab(page, 'Plan')
+  await page.getByRole('button', { name: 'Następny okres' }).click()
+  await expect(page.getByRole('button', { name: 'Spaghetti bolognese' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Wcześniejszy okres' }).click()
+  await expect(page.getByRole('button', { name: 'Spaghetti bolognese', exact: true })).toBeVisible()
+})
+
+test('podpowiedź łączy „cebule” z „Cebula”, a edycja dania zapisuje zmiany', async ({ page }) => {
+  await page.goto('./#/dania')
+  await page.getByRole('button', { name: 'Wstaw 9 przykładowych dań' }).click()
+  await page.getByRole('button', { name: 'Zupa pomidorowa' }).click()
+  await page.getByRole('button', { name: 'Zmień danie' }).click()
+  await page.getByPlaceholder('Nowy składnik').last().pressSequentially('cebule')
+  await page.getByRole('button', { name: 'Cebula', exact: true }).click()
+  await page.getByLabel('Ilość 8').fill('2')
+  await expect(page.getByLabel('Jednostka 8')).toHaveValue('szt.')
+  await page.getByRole('button', { name: 'Zapisz danie' }).click()
+  await expect(page.getByText('2 szt.')).toBeVisible()
+})
+
+test('kopia zapasowa odtwarza dane na nowym telefonie', async ({ browser, page }) => {
+  await page.goto('./#/dania')
+  await page.getByRole('button', { name: 'Wstaw 9 przykładowych dań' }).click()
+  await expect(page.getByRole('button', { name: 'Leczo' })).toBeVisible()
+  await page.getByRole('button', { name: 'Ustawienia' }).click()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Zapisz kopię do pliku' }).click()
+  const path = await (await download).path()
+
+  const other = await (await browser.newContext()).newPage()
+  await other.goto('http://localhost:4173/co-na-obiad/#/ustawienia')
+  await other.getByLabel('Plik kopii').setInputFiles({ name: 'zla.json', mimeType: 'application/json', buffer: Buffer.from('{}') })
+  await expect(other.getByRole('alert')).toBeVisible()
+  await other.getByLabel('Plik kopii').setInputFiles({ name: 'kopia.json', mimeType: 'application/json', buffer: readFileSync(path) })
+  await expect(other.getByText('Wczytano kopię zapasową.')).toBeVisible()
+  await tab(other, 'Dania')
+  await expect(other.getByRole('button', { name: 'Leczo' })).toBeVisible()
+})

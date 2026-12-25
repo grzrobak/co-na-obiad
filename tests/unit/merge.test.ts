@@ -12,7 +12,7 @@ describe('łączenie zmian', () => {
   })
   it('wybiera nowszą wersję tego samego rekordu', () => {
     const [r] = merge([item('x', 1)], [item('x', 2, { done: true })])
-    expect(r.done).toBe(true)
+    expect(r).toMatchObject({ done: true })
   })
   it('daje ten sam wynik niezależnie od kolejności, także przy remisie', () => {
     const a = [item('x', 5, { deviceId: 'a', quantity: '1' }), item('y', 1)]

@@ -2,22 +2,24 @@
 
 Planowanie obiadów i wspólna lista zakupów. Aplikacja PWA: działa w przeglądarce, na telefonie i bez internetu.
 
-## Co jest w tej wersji (PoC)
+## Co potrafi
 
-- lista zakupów z działami sklepu, odhaczaniem, edycją i cofaniem usunięcia,
-- instalacja na telefonie i praca offline,
-- wspólna lista kilku osób przez jeden plik na Google Drive.
+- **Dania:** obiady ze składnikami, porcjami i przepisem; na start można wstawić 9 przykładów.
+- **Plan:** obiady na tydzień lub inny okres (do 62 dni), z osobną liczbą porcji dla każdego.
+- **Zakupy:** lista liczona z planu minus zapasy, zaokrąglona do pełnych opakowań, według działów sklepu. Można dopisywać własne pozycje i wysłać listę jako tekst.
+- **Zapasy:** zakupy je uzupełniają, „Ugotowane” zdejmuje składniki. Przyprawy i oleje mają tylko stan „jest / nie ma”.
+- **Bez internetu:** wszystko działa offline, dane są tylko w telefonie. Kopia zapasowa jest w Ustawieniach.
 
-Ekrany Plan, Dania i Zapasy są na razie puste.
+Aplikacja jest teraz dla jednej osoby. Wspólna lista przez Google Drive jest w kodzie, ale pozostaje wyłączona i niewidoczna, dopóki nie doda się identyfikatorów Google.
 
 ## Uruchomienie na GitHub Pages
 
 1. W repozytorium: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 2. Wypchnij zmiany na `main` albo uruchom ręcznie **Actions → Publikacja na GitHub Pages → Run workflow**.
 
-Adres: `https://<konto>.github.io/co-na-obiad/`. Bez konfiguracji Google aplikacja działa, ale lista jest tylko w jednym telefonie.
+Adres: `https://<konto>.github.io/co-na-obiad/`. Konfiguracja Google nie jest potrzebna.
 
-## Włączenie wspólnej listy (Google Cloud)
+## Opcjonalnie: wspólna lista (Google Cloud)
 
 W [Google Cloud Console](https://console.cloud.google.com/):
 
@@ -55,8 +57,8 @@ Dostęp do Google wygasa po krótkim czasie. Odnawia go dotknięcie **Połącz z
 ```
 npm install
 npm run dev        # http://localhost:5173/co-na-obiad/
-npm test           # testy łączenia zmian
-npm run test:e2e   # dwa „telefony” z udawanym Dyskiem, wymaga Chrome
+npm test           # testy obliczeń i łączenia zmian
+npm run test:e2e   # testy ekranów w Chrome, z udawanym Dyskiem Google
 ```
 
 Lokalnie identyfikatory Google podaje się w `.env.local` jako `VITE_GOOGLE_CLIENT_ID` i `VITE_GOOGLE_API_KEY`, a `http://localhost:5173` trzeba dopisać do Authorized JavaScript origins.

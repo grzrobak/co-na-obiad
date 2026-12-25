@@ -9,7 +9,7 @@ class FakeDrive {
 
 const FILE = 'plik-wspolny-0001'
 
-async function phone(browser: Browser, drive: FakeDrive, email: string, path = '') {
+async function phone(browser: Browser, drive: FakeDrive, email: string, path = '#/zakupy') {
   // Service worker przejmuje zapytania, więc tu jest wyłączony; offline ma osobny test.
   const context = await browser.newContext({ serviceWorkers: 'block' })
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }
@@ -74,12 +74,12 @@ async function pair(browser: Browser) {
   await wife.getByRole('button', { name: 'Udostępnij' }).click()
   await wife.getByRole('button', { name: 'Utwórz wspólną listę' }).click()
   await expect(status(wife)).toHaveText('Aktualne')
-  await wife.getByRole('button', { name: 'Zakupy' }).click()
+  await wife.getByRole('button', { name: 'Zakupy', exact: true }).click()
 
   const husband = await phone(browser, drive, 'maz@example.com', `#plik=${FILE}`)
   await husband.getByRole('button', { name: 'Dołącz do listy' }).click()
   await expect(status(husband)).toHaveText('Aktualne')
-  await husband.getByRole('button', { name: 'Zakupy' }).click()
+  await husband.getByRole('button', { name: 'Zakupy', exact: true }).click()
   await expect(husband.getByRole('checkbox', { name: 'Makaron' })).toBeVisible()
   return { drive, wife, husband }
 }
@@ -90,7 +90,7 @@ test('żona dodaje, mąż odhacza, oboje widzą to samo', async ({ browser }) =>
   await expect(status(wife)).toHaveText('Aktualne')
   await syncNow(husband)
   await husband.getByRole('checkbox', { name: 'Cebula' }).click()
-  await expect(husband.getByText('Kupione (1)')).toBeVisible()
+  await expect(husband.getByText('W koszyku (1)')).toBeVisible()
   await expect(status(husband)).toHaveText('Aktualne')
   await syncNow(wife)
   await expect(wife.getByRole('checkbox', { name: 'Cebula' })).toBeChecked()
@@ -155,7 +155,7 @@ test('edycja, usunięcie i cofnięcie', async ({ browser }) => {
 })
 
 test('aplikacja otwiera się bez internetu i pamięta listę', async ({ page, context }) => {
-  await page.goto('./')
+  await page.goto('./#/zakupy')
   await add(page, 'Ryż')
   await page.evaluate(() => navigator.serviceWorker.ready)
   await page.reload()

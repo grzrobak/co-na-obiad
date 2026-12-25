@@ -1,4 +1,4 @@
-/** Pola wspólne: na nich opiera się łączenie zmian z kilku telefonów. */
+/** Pola wspólne: na nich opiera się łączenie zmian z kilku telefonów i kopii zapasowej. */
 export interface Meta {
   id: string
   updatedAt: number
@@ -7,26 +7,100 @@ export interface Meta {
   deleted: boolean
 }
 
+export type BaseUnit = 'g' | 'ml' | 'szt.'
+export type Unit = BaseUnit | 'dag' | 'kg' | 'l' | 'szklanka' | 'łyżka' | 'łyżeczka'
+
+export interface Product extends Meta {
+  type: 'produkt'
+  name: string
+  section: string
+  unit: BaseUnit
+  /** Wielkość opakowania w jednostce bazowej; null = na wagę lub sztuki. */
+  pack: number | null
+  /** `ilosc` liczymy dokładnie, `jest` ma tylko stan „jest / nie ma” (przyprawy, olej). */
+  tracking: 'ilosc' | 'jest'
+  /** Ile waży (lub ile ml ma) jedna sztuka. */
+  pieceWeight: number | null
+  /** Ile gramów waży szklanka 250 ml. */
+  glassWeight: number | null
+}
+
+export interface Ingredient {
+  productId: string
+  /** null = do smaku */
+  amount: number | null
+  unit: Unit
+  optional: boolean
+}
+
+export interface Dish extends Meta {
+  type: 'danie'
+  name: string
+  category: string
+  servings: number
+  description: string
+  ingredients: Ingredient[]
+}
+
+export interface PlanEntry extends Meta {
+  type: 'plan'
+  /** RRRR-MM-DD */
+  date: string
+  dishId: string
+  servings: number
+  cooked: boolean
+  createdAt: number
+}
+
+/** Zmiana stanu zapasów. Stan produktu to suma ruchów, więc zmiany z dwóch telefonów się dodają. */
+export interface StockMove extends Meta {
+  type: 'ruch'
+  productId: string
+  delta: number
+  reason: 'zakupy' | 'ugotowane' | 'korekta'
+  /** Pozycja planu, która zużyła produkt; potrzebna do cofnięcia „Ugotowane”. */
+  planId: string | null
+}
+
 export interface ShoppingItem extends Meta {
   type: 'zakup'
   name: string
+  /** Ilość wpisana ręcznie, zwykły tekst. */
   quantity: string
   section: string
   done: boolean
   createdAt: number
+  productId?: string | null
+  /** Ilość w jednostce bazowej produktu. */
+  amount?: number | null
+  /** true = odhaczona pozycja wyliczona z planu, false = dopisana ręcznie */
+  auto?: boolean
 }
 
-/** W kolejnych etapach dojdą tu dania, plan i ruchy zapasów. */
-export type AppRecord = ShoppingItem
+export interface Settings extends Meta {
+  type: 'ustawienia'
+  from: string
+  to: string
+  servings: number
+  sections: string[]
+}
 
-/** Zawartość pliku na Google Drive. */
+export type AppRecord = Product | Dish | PlanEntry | StockMove | ShoppingItem | Settings
+
+type WithoutMeta<T> = T extends unknown ? Omit<T, 'updatedAt' | 'deviceId' | 'deleted'> & { deleted?: boolean } : never
+/** Rekord do zapisania; datę zmiany i urządzenie uzupełnia baza. */
+export type Draft = WithoutMeta<AppRecord>
+
+/** Zawartość kopii zapasowej i pliku na Google Drive. */
 export interface SharedFile {
   app: 'co-na-obiad'
   schema: number
   records: AppRecord[]
 }
 
-export const SCHEMA = 1
+export const SCHEMA = 2
+export const SETTINGS_ID = 'ustawienia'
+export const CATEGORIES = ['Zupa', 'Drugie danie', 'Dodatek', 'Inne']
 
 export const SECTIONS = [
   'Warzywa i owoce',
@@ -34,17 +108,19 @@ export const SECTIONS = [
   'Mięso i ryby',
   'Nabiał i jajka',
   'Produkty suche',
+  'Przyprawy i oleje',
   'Mrożonki',
   'Napoje',
   'Inne',
-] as const
+]
 
 const HINTS: [RegExp, string][] = [
   [/mrożon/, 'Mrożonki'],
-  [/passat|makaron|ryż|kasz|mąk|cuki(er|ru)|sól|pieprz|olej|oliw|przecier|koncentrat|puszk|fasol|groch|soczewic|przypraw|ocet/, 'Produkty suche'],
-  [/cebul|marchew|ziemniak|pomidor|ogór|czosn|papryk|sałat|kapust|pietruszk|seler|\bpor\b|burak|jabłk|banan|cytryn|pieczark|koper|brokuł|cukini/, 'Warzywa i owoce'],
+  [/^sól|^pieprz|przypraw|\bolej|oliw|ocet|liść laur|ziele ang|oregano|bazyli|majeranek|curry|kmin|cynamon|papryka (słod|ostr|mielon|wędz)|czosnek gran/, 'Przyprawy i oleje'],
+  [/passat|makaron|ryż|kasz|mąk|cuki(er|ru)|przecier|koncentrat|puszk|puszce|fasol|groch|soczewic|bulion|mleko kokos|bułka tarta/, 'Produkty suche'],
+  [/cebul|marchew|ziemniak|pomidor|ogór|czosn|papryk|sałat|kapust|pietruszk|seler|\bpor\b|burak|jabłk|banan|cytryn|pieczark|koper|brokuł|cukini|włoszczyzn/, 'Warzywa i owoce'],
   [/chleb|bułk|bagiet|tortill/, 'Pieczywo'],
-  [/mięs|kurcz|filet|schab|wołow|wieprz|kiełbas|boczek|szynk|ryb|łoso|dorsz|indyk/, 'Mięso i ryby'],
+  [/mięs|kurcz|filet|schab|wołow|wieprz|kiełbas|boczek|szynk|ryb|łoso|dorsz|indyk|łopatk/, 'Mięso i ryby'],
   [/mlek|śmietan|\bser|twaróg|jogurt|masł|jaj|kefir|mozzarell|parmezan/, 'Nabiał i jajka'],
   [/wod[aęy]|\bsok|herbat|kaw[aęy]/, 'Napoje'],
 ]
@@ -52,4 +128,9 @@ const HINTS: [RegExp, string][] = [
 export function guessSection(name: string): string {
   const n = name.toLocaleLowerCase('pl')
   return HINTS.find(([re]) => re.test(n))?.[1] ?? 'Inne'
+}
+
+/** Produkty, których nie warto liczyć w gramach. */
+export function guessTracking(name: string): Product['tracking'] {
+  return guessSection(name) === 'Przyprawy i oleje' || /^(mąka|cukier)/i.test(name.trim()) ? 'jest' : 'ilosc'
 }
