@@ -155,3 +155,13 @@ test('losowanie z pierwszeństwem dla dań z domowych zapasów', async ({ page }
   await expect(page.getByRole('switch')).toBeChecked()
   await page.screenshot({ path: 'test-results/draw-stock.png' })
 })
+
+test('diagnostyka instalacji widzi kompletny manifest i ikony', async ({ page }) => {
+  await page.goto('./#/ustawienia')
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await page.getByRole('button', { name: 'Sprawdź instalację' }).click()
+  const report = page.locator('.report')
+  await expect(report).toContainText('Manifest: 200')
+  await expect(report).toContainText('icon-maskable-512.png: 200, 512x512')
+  await expect(report).toContainText('Praca offline: aktywna')
+})

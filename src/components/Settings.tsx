@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { allRecords, importRecords, save } from '../db'
+import { diagnose, install, useInstall } from '../install'
 import { type Data } from '../logic/data'
 import { parse, serialize } from '../sync/merge'
 import { IconButton, notify, Servings } from '../ui'
@@ -63,6 +64,8 @@ export function Settings({ d }: { d: Data }) {
       }} />
       <p className="muted">Wczytanie dołącza dane z pliku. Nowsze zmiany z tego telefonu zostają.</p>
 
+      <InstallSection />
+
       <h2>Kolejność działów w sklepie</h2>
       <ul>
         {settings.sections.map((s, i) => (
@@ -74,5 +77,28 @@ export function Settings({ d }: { d: Data }) {
         ))}
       </ul>
     </div>
+  )
+}
+
+function InstallSection() {
+  const state = useInstall()
+  const [result, setResult] = useState('')
+  const [report, setReport] = useState('')
+  return (
+    <>
+      <h2>Aplikacja na telefonie</h2>
+      {state === 'aplikacja' && <p>Korzystasz z zainstalowanej aplikacji.</p>}
+      {state === 'zainstalowana' && <p>Zainstalowano. Otwórz „Co na obiad” z listy aplikacji.</p>}
+      {state === 'gotowa' && <button className="primary" onClick={async () => setResult(await install())}>Zainstaluj aplikację</button>}
+      {state === 'niedostepna' && <p>Przeglądarka nie zgłosiła teraz możliwości instalacji. Użyj jej menu albo sprawdź szczegóły.</p>}
+      {result && <p role="status">{result}</p>}
+      {state !== 'aplikacja' && (
+        <div className="row spaced">
+          <button onClick={async () => setReport(await diagnose())}>Sprawdź instalację</button>
+          {report && <button onClick={() => void navigator.clipboard.writeText(report).then(() => notify('Skopiowano.'), () => notify('Nie udało się skopiować.'))}>Kopiuj wynik</button>}
+        </div>
+      )}
+      {report && <pre className="card report">{report}</pre>}
+    </>
   )
 }
