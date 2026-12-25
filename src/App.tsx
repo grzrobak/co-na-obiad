@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Dishes } from './components/Dishes'
 import { DishEditor } from './components/DishEditor'
 import { DishView } from './components/DishView'
+import { ErrorBoundary, Loading } from './components/Failure'
 import { Pantry } from './components/Pantry'
 import { DishPicker, Plan } from './components/Plan'
 import { ProductEditor } from './components/ProductEditor'
@@ -29,7 +30,7 @@ export function App() {
   useEffect(() => {
     window.scrollTo(0, 0) // w nowym Chrome zwraca Promise, więc nie może być wynikiem efektu
   }, [path])
-  if (!data) return null
+  if (!data) return <Loading />
 
   const tab = TABS.find((t) => t.id === screen)
   let title = tab?.label ?? 'Plan'
@@ -69,7 +70,10 @@ export function App() {
         {status !== 'niedostepna' && <SyncBadge open={() => go('wspolna')} />}
         {!nested && <IconButton icon="gear" label="Ustawienia" onClick={() => go('ustawienia')} />}
       </header>
-      <main>{body}</main>
+      <main>
+        {/* Błąd jednego ekranu nie blokuje pozostałych zakładek. */}
+        <ErrorBoundary key={path}>{body}</ErrorBoundary>
+      </main>
       <Toast />
       <nav aria-label="Główne ekrany">
         {TABS.map((t) => (

@@ -1,11 +1,10 @@
 import { useRef, useState } from 'react'
-import { allRecords, importRecords, save } from '../db'
+import { BACKUP_KEY, downloadBackup } from '../backup'
+import { importRecords, save } from '../db'
 import { diagnose, install, useInstall } from '../install'
 import { type Data } from '../logic/data'
-import { parse, serialize } from '../sync/merge'
+import { parse } from '../sync/merge'
 import { IconButton, notify, Servings } from '../ui'
-
-const BACKUP_KEY = 'cno.backup'
 
 export function Settings({ d }: { d: Data }) {
   const { settings } = d
@@ -22,16 +21,7 @@ export function Settings({ d }: { d: Data }) {
 
   async function exportFile() {
     setError('')
-    const file = new File([serialize(await allRecords())], `co-na-obiad-${d.today}.json`, { type: 'application/json' })
-    const url = URL.createObjectURL(file)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = file.name
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 10_000)
-    const now = Date.now()
-    localStorage.setItem(BACKUP_KEY, String(now))
-    setLast(now)
+    setLast(await downloadBackup())
   }
 
   async function importFile(file: File) {

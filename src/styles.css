@@ -145,3 +145,7 @@ summary { min-height: 48px; display: flex; align-items: center; font-weight: 600
 .finish { margin-top: 20px; }
 .finish .wide { margin: 0 0 8px; }
 .finish .allDone { margin: 0 0 12px; }
+.failure { padding: 24px 16px; }
+main .failure { padding: 12px 0; }
+.failure h2 { font-size: 22px; margin-top: 0; }
+.failure .muted { margin-top: 16px; overflow-wrap: anywhere; }

@@ -8,9 +8,46 @@
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <title>Co na obiad</title>
+    <style>
+      #boot { max-width: 30rem; margin: 0 auto; padding: 30vh 24px 0; font: 17px/1.45 system-ui, sans-serif; text-align: center; }
+      #boot button { font: inherit; font-weight: 600; min-height: 48px; padding: 0 20px; border: 0; border-radius: 10px; background: #7d1846; color: #fff; }
+      #boot small { display: block; margin-top: 16px; overflow-wrap: anywhere; }
+    </style>
+    <script>
+      // Działa bez reszty kodu: pokazuje komunikat, gdy aplikacja się nie wczyta.
+      ;(function () {
+        var shown = false
+        function fail(detail) {
+          var boot = document.getElementById('boot')
+          if (!boot || shown) return // #boot znika, gdy aplikacja się uruchomi
+          shown = true
+          boot.innerHTML =
+            '<p><strong>Nie udało się wczytać aplikacji.</strong></p><p>Twoje dania i zapasy są bezpieczne. Sprawdź internet i spróbuj ponownie.</p><button type="button">Napraw i otwórz ponownie</button><small></small>'
+          boot.querySelector('small').textContent = detail
+          boot.querySelector('button').onclick = repair
+        }
+        // Usuwa tylko zapisane pliki tej aplikacji i pobiera je od nowa. Nie rusza bazy z daniami.
+        async function repair() {
+          try {
+            if (navigator.onLine) {
+              var reg = await navigator.serviceWorker.getRegistration()
+              if (reg) await reg.unregister()
+              for (var name of await caches.keys()) if (name.endsWith(new URL('%BASE_URL%', location.href).href)) await caches.delete(name)
+            }
+          } catch (e) {}
+          location.reload()
+        }
+        window.addEventListener('error', function (e) {
+          if (e.target && e.target.tagName === 'SCRIPT') {
+            if (e.target.type === 'module') fail('Brak pliku: ' + e.target.src.split('/').pop())
+          } else if (e.message) fail(e.message)
+        }, true)
+        setTimeout(function () { fail('Aplikacja nie odpowiedziała na czas.') }, 10000)
+      })()
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div id="boot"><p>Wczytuję…</p></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
