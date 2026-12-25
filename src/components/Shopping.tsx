@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { save } from '../db'
 import { findProduct, type Data } from '../logic/data'
 import { shortDate } from '../logic/dates'
@@ -65,11 +65,11 @@ export function Shopping({ d }: { d: Data }) {
     }
   }
 
-  const row = (i: ShoppingItem) =>
+  const row = (i: ShoppingItem, key = i.id) =>
     editing === i.id ? (
-      <EditRow key={i.id} d={d} item={i} close={() => setEditing(null)} />
+      <EditRow key={key} d={d} item={i} close={() => setEditing(null)} />
     ) : (
-      <li key={i.id} className={i.done ? 'done' : undefined}>
+      <li key={key} className={i.done ? 'done' : undefined}>
         <label>
           {/* Odznaczenie pozycji z planu usuwa ją z koszyka, a lista policzy ją od nowa. */}
           <input type="checkbox" checked={i.done} onChange={() => void save([i.auto ? { ...i, deleted: true } : { ...i, done: !i.done }])} />
@@ -81,6 +81,52 @@ export function Shopping({ d }: { d: Data }) {
     )
   const left = toBuy.length + manual.length
 
+  const planned = (r: ToBuy, key: string) =>
+    editing === r.product.id ? (
+      <li key={key} className="editing">
+        <div className="body">
+          <p><strong>{r.product.name}</strong><br /><span className="muted">Do: {r.dishes.join(', ')}</span></p>
+          <div className="row">
+            <button onClick={async () => {
+              const stock = Math.max(0, d.stock.get(r.product.id) ?? 0)
+              await commit(`${r.product.name}: jest w domu.`, setStock(d, r.product.id, r.product.tracking === 'jest' || r.amount === null ? Math.max(1, stock) : stock + r.amount))
+              setEditing(null)
+            }}>Mam to w domu</button>
+            <button onClick={() => setEditing(null)}>Zamknij</button>
+          </div>
+        </div>
+      </li>
+    ) : (
+      <li key={key}>
+        <label>
+          <input type="checkbox" checked={false} onChange={() => void tick(r)} />
+          <span className="name">{r.product.name}{r.optional && <small> (opcjonalnie)</small>}</span>
+          <span className="qty">{r.label}</span>
+        </label>
+        <IconButton icon="pencil" label={`Szczegóły: ${r.product.name}`} onClick={() => setEditing(r.product.id)} />
+      </li>
+    )
+
+  /**
+   * Pozycje działu w stałej kolejności. Odhaczona zostaje na swoim miejscu:
+   * gdyby uciekała, pod palcem pojawiałaby się następna, jeszcze pusta.
+   */
+  const rowsOf = (section: string): ReactNode[] => {
+    const auto = [
+      ...toBuy
+        .filter((r) => (d.settings.sections.includes(r.product.section) ? r.product.section : 'Inne') === section)
+        .map((r) => ({ name: r.product.name, node: planned(r, `p-${r.product.id}`) })),
+      ...done
+        .filter((i) => i.auto && sectionOf(i) === section)
+        .map((i, n, list) => {
+          // Ten sam klucz co przed odhaczeniem, o ile produkt nie ma jeszcze jednego wiersza.
+          const alone = !toBuy.some((r) => r.product.id === i.productId) && list.findIndex((x) => x.productId === i.productId) === n
+          return { name: nameOf(i), node: row(i, alone ? `p-${i.productId}` : i.id) }
+        }),
+    ].sort((a, b) => a.name.localeCompare(b.name, 'pl'))
+    return [...auto.map((x) => x.node), ...d.items.filter((i) => !i.auto && sectionOf(i) === section).map((i) => row(i))]
+  }
+
   return (
     <>
       <form className="add" onSubmit={submit}>
@@ -89,60 +135,31 @@ export function Shopping({ d }: { d: Data }) {
         <button className="primary">Dodaj</button>
       </form>
       <div className="split">
-        <span className="muted">Obiady do {shortDate(d.settings.to)}</span>
+        <span className="muted" aria-live="polite">
+          {done.length ? `W koszyku: ${done.length} z ${left + done.length}` : `Obiady do ${shortDate(d.settings.to)}`}
+        </span>
         {left > 0 && <button className="link" onClick={() => void share()}>Wyślij listę</button>}
       </div>
 
       {left === 0 && done.length === 0 && (
         <p className="empty">{atHome.length ? 'Masz w domu wszystko, czego potrzebują zaplanowane obiady.' : 'Lista jest pusta. Zaplanuj obiady albo dopisz produkt powyżej.'}</p>
       )}
-      {left === 0 && done.length > 0 && <p className="allDone">Wszystko kupione.</p>}
-
       {d.settings.sections.map((s) => {
-        const auto = toBuy.filter((r) => (d.settings.sections.includes(r.product.section) ? r.product.section : 'Inne') === s)
-        const own = manual.filter((i) => sectionOf(i) === s)
-        return auto.length + own.length > 0 && (
+        const rows = rowsOf(s)
+        return rows.length > 0 && (
           <section key={s}>
             <h2>{s}</h2>
-            <ul>
-              {auto.map((r) =>
-                editing === r.product.id ? (
-                  <li key={r.product.id} className="editing">
-                    <div className="body">
-                      <p><strong>{r.product.name}</strong><br /><span className="muted">Do: {r.dishes.join(', ')}</span></p>
-                      <div className="row">
-                        <button onClick={async () => {
-                          const stock = Math.max(0, d.stock.get(r.product.id) ?? 0)
-                          await commit(`${r.product.name}: jest w domu.`, setStock(d, r.product.id, r.product.tracking === 'jest' || r.amount === null ? Math.max(1, stock) : stock + r.amount))
-                          setEditing(null)
-                        }}>Mam to w domu</button>
-                        <button onClick={() => setEditing(null)}>Zamknij</button>
-                      </div>
-                    </div>
-                  </li>
-                ) : (
-                  <li key={r.product.id}>
-                    <label>
-                      <input type="checkbox" checked={false} onChange={() => void tick(r)} />
-                      <span className="name">{r.product.name}{r.optional && <small> (opcjonalnie)</small>}</span>
-                      <span className="qty">{r.label}</span>
-                    </label>
-                    <IconButton icon="pencil" label={`Szczegóły: ${r.product.name}`} onClick={() => setEditing(r.product.id)} />
-                  </li>
-                ),
-              )}
-              {own.map(row)}
-            </ul>
+            <ul>{rows}</ul>
           </section>
         )
       })}
 
       {done.length > 0 && (
-        <section>
-          <h2>W koszyku ({done.length})</h2>
-          <ul>{done.map(row)}</ul>
+        <div className="finish">
+          {left === 0 && <p className="allDone">Wszystko kupione.</p>}
           <button className="primary wide" onClick={() => void finish()}>Zakończ zakupy</button>
-        </section>
+          <p className="muted">Odhaczone produkty trafią do zapasów{left > 0 ? ', reszta zostanie na liście' : ''}.</p>
+        </div>
       )}
 
       {atHome.length > 0 && (

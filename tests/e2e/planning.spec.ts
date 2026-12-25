@@ -183,3 +183,27 @@ test('da się zainstalować, nawet gdy coś usunie ze strony odnośnik do manife
   const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors')
   expect(installabilityErrors.map((e) => e.errorId).filter((id) => id !== 'in-incognito')).toEqual([])
 })
+
+test('odhaczona pozycja zostaje na miejscu z ptaszkiem i da się ją odznaczyć', async ({ page }) => {
+  await page.goto('./#/dania')
+  await page.getByRole('button', { name: 'Wstaw 9 przykładowych dań' }).click()
+  await planFirstDay(page, 'Leczo')
+  await tab(page, 'Zakupy')
+  await page.getByLabel('Produkt', { exact: true }).fill('Koperek')
+  await page.getByRole('button', { name: 'Dodaj', exact: true }).click()
+  await expect(checkbox(page, 'Koperek')).toBeVisible()
+  const names = () => page.locator('main section li .name').allInnerTexts()
+  const before = await names()
+  for (const name of ['Cukinia', 'Koperek']) {
+    await checkbox(page, name).click()
+    await expect(checkbox(page, name)).toBeChecked()
+    expect(await names()).toEqual(before)
+  }
+  await expect(page.getByText(`W koszyku: 2 z ${before.length}`)).toBeVisible()
+  await checkbox(page, 'Cukinia').click()
+  await expect(checkbox(page, 'Cukinia')).not.toBeChecked()
+  expect(await names()).toEqual(before)
+  await page.getByRole('button', { name: 'Zakończ zakupy' }).click()
+  await expect(checkbox(page, 'Koperek')).toHaveCount(0)
+  await expect(checkbox(page, 'Cukinia')).toBeVisible()
+})

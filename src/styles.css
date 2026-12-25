@@ -142,3 +142,6 @@ summary { min-height: 48px; display: flex; align-items: center; font-weight: 600
 @media (prefers-reduced-motion: reduce) { .switch input[role='switch']::after { transition: none; } }
 .spaced { margin: 12px 0; }
 .report { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+.finish { margin-top: 20px; }
+.finish .wide { margin: 0 0 8px; }
+.finish .allDone { margin: 0 0 12px; }

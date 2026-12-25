@@ -90,7 +90,7 @@ test('żona dodaje, mąż odhacza, oboje widzą to samo', async ({ browser }) =>
   await expect(status(wife)).toHaveText('Aktualne')
   await syncNow(husband)
   await husband.getByRole('checkbox', { name: 'Cebula' }).click()
-  await expect(husband.getByText('W koszyku (1)')).toBeVisible()
+  await expect(husband.getByText('W koszyku: 1 z 2')).toBeVisible()
   await expect(status(husband)).toHaveText('Aktualne')
   await syncNow(wife)
   await expect(wife.getByRole('checkbox', { name: 'Cebula' })).toBeChecked()
