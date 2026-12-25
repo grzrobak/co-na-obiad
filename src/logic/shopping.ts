@@ -20,7 +20,6 @@ export function computeNeeds(d: Data): Need[] {
   for (const entry of d.plan) {
     const dish = d.dishById.get(entry.dishId)
     if (entry.cooked || entry.date < d.today || entry.date > d.settings.to || !dish || dish.deleted) continue
-    const factor = entry.servings / dish.servings
     for (const ing of dish.ingredients) {
       const product = d.productById.get(ing.productId)
       if (!product) continue
@@ -29,9 +28,8 @@ export function computeNeeds(d: Data): Need[] {
       need.dishes.add(dish.name)
       if (!ing.optional) need.optional = false
       if (product.tracking === 'jest' || ing.amount === null) continue
-      const amount = ing.amount * factor
-      const base = toBase(product, amount, ing.unit)
-      if (base === null) need.other.set(ing.unit, (need.other.get(ing.unit) ?? 0) + amount)
+      const base = toBase(product, ing.amount, ing.unit)
+      if (base === null) need.other.set(ing.unit, (need.other.get(ing.unit) ?? 0) + ing.amount)
       else need.required += base
     }
   }
@@ -128,7 +126,7 @@ export function cook(d: Data, planId: string): Draft[] {
   for (const ing of dish.ingredients) {
     const p = d.productById.get(ing.productId)
     if (!p || p.tracking === 'jest' || ing.amount === null) continue
-    const base = toBase(p, (ing.amount * entry.servings) / dish.servings, ing.unit)
+    const base = toBase(p, ing.amount, ing.unit)
     if (base) used.set(p.id, (used.get(p.id) ?? 0) + base)
   }
   const drafts: Draft[] = [{ ...entry, cooked: true }]

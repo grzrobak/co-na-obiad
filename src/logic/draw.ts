@@ -30,7 +30,7 @@ export function availability(d: Data): (dish: Dish) => Availability {
         if (stock <= 0) missing.push(p.name)
         continue
       }
-      const need = toBase(p, (ing.amount * d.settings.servings) / dish.servings, ing.unit)
+      const need = toBase(p, ing.amount, ing.unit)
       const share = need ? Math.min(1, Math.max(0, stock - (reserved.get(p.id) ?? 0)) / need) : 0
       shares.push(share)
       if (share < 1 - 1e-6) missing.push(p.name)

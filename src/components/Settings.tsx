@@ -4,7 +4,7 @@ import { importRecords, save } from '../db'
 import { diagnose, install, useInstall } from '../install'
 import { type Data } from '../logic/data'
 import { parse } from '../sync/merge'
-import { IconButton, notify, Servings } from '../ui'
+import { IconButton, notify } from '../ui'
 
 export function Settings({ d }: { d: Data }) {
   const { settings } = d
@@ -36,9 +36,6 @@ export function Settings({ d }: { d: Data }) {
 
   return (
     <div className="panel">
-      <h2>Domyślna liczba porcji</h2>
-      <Servings value={settings.servings} onChange={(servings) => void save([{ ...settings, servings }])} />
-
       <h2>Kopia zapasowa</h2>
       <p>Wszystkie dane są tylko w tym telefonie. Kopia pozwala je odzyskać lub przenieść na inny telefon.</p>
       <p className={old ? 'warn' : 'muted'}>{last ? `Ostatnia kopia: ${new Date(last).toLocaleDateString('pl')}` : 'Nie masz jeszcze kopii.'}</p>

@@ -88,16 +88,6 @@ export const IconButton = ({ icon, label, onClick, disabled }: { icon: keyof typ
   </button>
 )
 
-export function Servings({ value, onChange, label = 'Porcje' }: { value: number; onChange: (n: number) => void; label?: string }) {
-  return (
-    <div className="stepper" role="group" aria-label={label}>
-      <button type="button" aria-label="Mniej porcji" disabled={value <= 1} onClick={() => onChange(value - 1)}>−</button>
-      <output>{value} porc.</output>
-      <button type="button" aria-label="Więcej porcji" disabled={value >= 50} onClick={() => onChange(value + 1)}>+</button>
-    </div>
-  )
-}
-
 export const Field = ({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) => (
   <label className="field">
     <span>{label}</span>

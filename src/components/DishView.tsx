@@ -3,23 +3,20 @@ import { type Data } from '../logic/data'
 import { addDays } from '../logic/dates'
 import { formatAmount } from '../logic/units'
 import type { Dish } from '../model'
-import { commit, Field, go, Servings } from '../ui'
+import { planDraft } from './Plan'
+import { commit, Field, go } from '../ui'
 
 export function DishView({ d, dish }: { d: Data; dish: Dish }) {
-  const [servings, setServings] = useState(d.settings.servings)
   const [date, setDate] = useState(d.today)
   return (
     <>
-      <div className="split">
-        <Servings value={servings} onChange={setServings} />
-        <button onClick={() => go(`dania/${dish.id}/edytuj`)}>Zmień danie</button>
-      </div>
+      <button onClick={() => go(`dania/${dish.id}/edytuj`)}>Zmień danie</button>
       <h2>Składniki</h2>
       <ul>
         {dish.ingredients.map((i, n) => (
           <li key={n} className="plain">
             <span className="name">{d.productById.get(i.productId)?.name}{i.optional && <small> (opcjonalnie)</small>}</span>
-            <span className="qty">{i.amount === null ? 'do smaku' : formatAmount((i.amount * servings) / dish.servings, i.unit)}</span>
+            <span className="qty">{i.amount === null ? 'do smaku' : formatAmount(i.amount, i.unit)}</span>
           </li>
         ))}
       </ul>
@@ -30,7 +27,7 @@ export function DishView({ d, dish }: { d: Data; dish: Dish }) {
           <input type="date" value={date} min={d.today} max={addDays(d.today, 365)} onChange={(e) => setDate(e.target.value)} />
         </Field>
         <button className="primary" disabled={date < d.today} onClick={() =>
-          void commit('Dodano do planu.', [{ id: crypto.randomUUID(), type: 'plan', date, dishId: dish.id, servings, cooked: false, createdAt: Date.now() }])
+          void commit('Dodano do planu.', [planDraft(date, dish)])
         }>Dodaj do planu</button>
       </div>
     </>

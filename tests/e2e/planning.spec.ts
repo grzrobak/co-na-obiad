@@ -68,13 +68,13 @@ test('od dania do zapasów i z powrotem', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
-test('przykładowe dania, porcje i zmiana okresu', async ({ page }) => {
+test('przykładowe dania i zmiana okresu', async ({ page }) => {
   await page.goto('./#/dania')
   await page.getByRole('button', { name: 'Wstaw 9 przykładowych dań' }).click()
   await planFirstDay(page, 'Spaghetti bolognese')
-  await page.getByRole('button', { name: 'Więcej porcji' }).click()
+  await expect(page.getByText(/porc/i)).toHaveCount(0)
   await tab(page, 'Zakupy')
-  await expect(page.getByText('2 opak. (500 g)')).toBeVisible() // 625 g mięsa
+  await expect(page.locator('li', { hasText: 'Mięso mielone' })).toContainText('1 opak. (500 g)')
   await tab(page, 'Plan')
   await page.getByRole('button', { name: 'Następny okres' }).click()
   await expect(page.getByRole('button', { name: 'Spaghetti bolognese' })).toHaveCount(0)

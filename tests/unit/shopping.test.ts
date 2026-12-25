@@ -56,11 +56,12 @@ describe('przykład z planu', () => {
     app.save([plan('p3', 'pomidorowa', '2026-12-28')])
     expect(app.list()).toEqual({ cebula: '1 szt.', passata: '1 szt.' })
   })
-  it('przelicza porcje', () => {
+  it('nie przelicza porcji zapisanych w starszej wersji', () => {
     const app = example()
     app.save([plan('p1', 'spaghetti', NOW, 8)])
-    expect(app.list().mięso).toBe('1 kg')
-    expect(app.list().makaron).toBe('1 opak. (500 g)') // 800 + 200 - 500
+    expect(app.list().mięso).toBe('500 g')
+    app.save(cook(app.d, 'p1'))
+    expect(app.stock('makaron')).toBe(100)
   })
 })
 
@@ -112,7 +113,7 @@ describe('trudne przypadki', () => {
     expect(app.list().ser).toMatch(/^1 opak/)
   })
   it('zaokrągla połówki sztuk w górę', () => {
-    const app = new App([product('jajko', { unit: 'szt.' }), dish('x', [ing('jajko', 2, 'szt.')]), plan('p', 'x', NOW, 3)])
+    const app = new App([product('jajko', { unit: 'szt.' }), dish('x', [ing('jajko', 1.5, 'szt.')]), plan('p', 'x')])
     expect(app.list()).toEqual({ jajko: '2 szt.' })
   })
 })

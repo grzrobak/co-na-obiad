@@ -5,7 +5,7 @@ import { addDays, dayName, daysBetween, shortDate } from '../logic/dates'
 import { availability, drawDish } from '../logic/draw'
 import { cook, uncook } from '../logic/shopping'
 import type { Dish, PlanEntry } from '../model'
-import { commit, Field, go, IconButton, Servings } from '../ui'
+import { commit, Field, go, IconButton } from '../ui'
 
 export function Plan({ d }: { d: Data }) {
   const { settings } = d
@@ -99,8 +99,8 @@ export function Plan({ d }: { d: Data }) {
   )
 }
 
-const planDraft = (d: Data, date: string, dish: Dish) => ({
-  id: crypto.randomUUID(), type: 'plan' as const, date, dishId: dish.id, servings: d.settings.servings, cooked: false, createdAt: Date.now(),
+export const planDraft = (date: string, dish: Dish) => ({
+  id: crypto.randomUUID(), type: 'plan' as const, date, dishId: dish.id, servings: dish.servings, cooked: false, createdAt: Date.now(),
 })
 
 const STOCK_KEY = 'cno.drawFromStock'
@@ -156,7 +156,7 @@ function Draw({ d, date, close }: { d: Data; date: string; close: () => void }) 
       <div className="row">
         <button className="primary" disabled={!dish} onClick={async () => {
           if (!dish) return
-          await commit(`Dodano: ${dish.name}.`, [planDraft(d, date, dish)])
+          await commit(`Dodano: ${dish.name}.`, [planDraft(date, dish)])
           close()
         }}>Dodaj do planu</button>
         <button disabled={options < 2} onClick={() => draw(category, seen)}>Losuj inne</button>
@@ -182,10 +182,7 @@ function Entry({ d, e }: { d: Data; e: PlanEntry }) {
         <button className="link" onClick={() => go(`dania/${e.dishId}`)}>{dish?.name}</button>
         <IconButton icon="pencil" label={`Zmień w planie: ${dish?.name}`} onClick={() => setMore(!more)} />
       </div>
-      <div className="split">
-        <Servings value={e.servings} onChange={(servings) => void save([{ ...e, servings }])} />
-        <button onClick={() => void commit('Ugotowane. Zapasy zaktualizowane.', cook(d, e.id))}>Ugotowane</button>
-      </div>
+      <button onClick={() => void commit('Ugotowane. Zapasy zaktualizowane.', cook(d, e.id))}>Ugotowane</button>
       {more && (
         <div className="split end">
           <Field label="Przenieś na dzień">
@@ -208,7 +205,7 @@ export function DishPicker({ d, date }: { d: Data; date: string }) {
         {dishes.map((x) => (
           <li key={x.id}>
             <button onClick={async () => {
-              await commit(`Dodano: ${x.name}.`, [planDraft(d, date, x)])
+              await commit(`Dodano: ${x.name}.`, [planDraft(date, x)])
               history.back()
             }}>
               <span className="name">{x.name}</span>

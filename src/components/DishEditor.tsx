@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { findProduct, type Data } from '../logic/data'
 import { baseOf, formatNumber, parseNumber, UNITS, unitsFor } from '../logic/units'
 import { CATEGORIES, guessSection, guessTracking, type Dish, type Draft, type Ingredient, type Unit } from '../model'
-import { back, commit, Field, go, IconButton, ProductInput, Servings } from '../ui'
+import { back, commit, Field, go, IconButton, ProductInput } from '../ui'
 
 interface Row {
   key: string
@@ -16,7 +16,6 @@ const emptyRow = (): Row => ({ key: crypto.randomUUID(), name: '', amount: '', u
 export function DishEditor({ d, dish }: { d: Data; dish: Dish | undefined }) {
   const [name, setName] = useState(dish?.name ?? '')
   const [category, setCategory] = useState(dish?.category ?? 'Drugie danie')
-  const [servings, setServings] = useState(dish?.servings ?? d.settings.servings)
   const [description, setDescription] = useState(dish?.description ?? '')
   const [rows, setRows] = useState<Row[]>(() => [
     ...(dish?.ingredients ?? []).map((i) => ({
@@ -71,7 +70,7 @@ export function DishEditor({ d, dish }: { d: Data; dish: Dish | undefined }) {
     }
     if (!ingredients.length) return setError('Dodaj przynajmniej jeden składnik.')
     const id = dish?.id ?? crypto.randomUUID()
-    drafts.push({ id, type: 'danie', name: name.trim(), category, servings, description: description.trim(), ingredients })
+    drafts.push({ id, type: 'danie', name: name.trim(), category, servings: dish?.servings ?? 4, description: description.trim(), ingredients })
     await commit('Zapisano danie.', drafts)
     if (dish) history.back()
     else location.replace(`#/dania/${id}`)
@@ -82,17 +81,14 @@ export function DishEditor({ d, dish }: { d: Data; dish: Dish | undefined }) {
   return (
     <form className="editor" onSubmit={submit}>
       <Field label="Nazwa"><input value={name} onChange={(e) => setName(e.target.value)} /></Field>
-      <div className="split end">
-        <Field label="Rodzaj">
-          <select value={category} onChange={(e) => setCategory(e.target.value)}>
-            {[...new Set([...CATEGORIES, category])].map((c) => <option key={c}>{c}</option>)}
-          </select>
-        </Field>
-        <Servings value={servings} onChange={setServings} label="Na ile porcji jest przepis" />
-      </div>
+      <Field label="Rodzaj">
+        <select value={category} onChange={(e) => setCategory(e.target.value)}>
+          {[...new Set([...CATEGORIES, category])].map((c) => <option key={c}>{c}</option>)}
+        </select>
+      </Field>
 
-      <h2>Składniki na {servings} porc.</h2>
-      <p className="muted">Zostaw ilość pustą, jeśli składnik jest do smaku.</p>
+      <h2>Składniki</h2>
+      <p className="muted">Podaj ilości na cały obiad. Zostaw ilość pustą, jeśli składnik jest do smaku.</p>
       {rows.map((r, n) => {
         const p = findProduct(d.products, r.name)
         const units = p && p.tracking === 'ilosc' ? unitsFor(p) : UNITS

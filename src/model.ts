@@ -37,6 +37,7 @@ export interface Dish extends Meta {
   type: 'danie'
   name: string
   category: string
+  /** Nieużywane: obiad liczy się zawsze tak, jak wpisano składniki. Zostaje dla zgodności kopii. */
   servings: number
   description: string
   ingredients: Ingredient[]
