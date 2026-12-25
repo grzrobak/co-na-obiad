@@ -131,3 +131,27 @@ test('losowanie obiadu na wybrany dzień', async ({ page }) => {
   await expect(day.getByRole('button', { name: second, exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Ugotowane' })).toHaveCount(1)
 })
+
+test('losowanie z pierwszeństwem dla dań z domowych zapasów', async ({ page }) => {
+  await page.goto('./#/dania')
+  await page.getByRole('button', { name: 'Wstaw 9 przykładowych dań' }).click()
+  await tab(page, 'Zapasy')
+  for (const [name, amount, unit] of [['Filet z łososia', '600', 'g'], ['Ryż', '300', 'g'], ['Brokuł', '1', 'szt.']]) {
+    await page.getByLabel('Produkt', { exact: true }).fill(name)
+    await page.getByLabel('Ilość', { exact: true }).fill(amount)
+    await page.getByLabel('Jednostka').selectOption(unit)
+    await page.getByRole('button', { name: 'Dodaj', exact: true }).click()
+    await expect(page.getByRole('button', { name: `Zmień ilość: ${name}` })).toBeVisible()
+  }
+  await tab(page, 'Plan')
+  await page.getByRole('button', { name: 'Wylosuj' }).first().click()
+  await expect(page.getByText('Do kupienia:')).toHaveCount(0)
+  await page.getByRole('switch', { name: 'Najpierw z tego, co mam w domu' }).click()
+  await expect(page.locator('.drawn')).toHaveText('Łosoś z ryżem i brokułem')
+  await expect(page.getByText('Do kupienia: Oliwa, Sól, Pieprz.')).toBeVisible()
+  // ustawienie jest zapamiętane
+  await page.reload()
+  await page.getByRole('button', { name: 'Wylosuj' }).first().click()
+  await expect(page.getByRole('switch')).toBeChecked()
+  await page.screenshot({ path: 'test-results/draw-stock.png' })
+})

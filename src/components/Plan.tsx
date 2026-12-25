@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { save } from '../db'
 import { normalize, type Data } from '../logic/data'
 import { addDays, dayName, daysBetween, shortDate } from '../logic/dates'
-import { drawDish } from '../logic/draw'
+import { availability, drawDish } from '../logic/draw'
 import { cook, uncook } from '../logic/shopping'
 import type { Dish, PlanEntry } from '../model'
 import { commit, Field, go, IconButton, Servings } from '../ui'
@@ -103,19 +103,24 @@ const planDraft = (d: Data, date: string, dish: Dish) => ({
   id: crypto.randomUUID(), type: 'plan' as const, date, dishId: dish.id, servings: d.settings.servings, cooked: false, createdAt: Date.now(),
 })
 
+const STOCK_KEY = 'cno.drawFromStock'
+
 /** Propozycja dla niezdecydowanych; do planu trafia dopiero po przyjęciu. */
 function Draw({ d, date, close }: { d: Data; date: string; close: () => void }) {
   const [category, setCategory] = useState<string | null>(null)
+  const [fromStock, setFromStock] = useState(() => localStorage.getItem(STOCK_KEY) === '1')
   const [seen, setSeen] = useState<string[]>(() => {
-    const first = drawDish(d, date, null, [])
+    const first = drawDish(d, date, null, [], fromStock)
     return first ? [first.id] : []
   })
   const dish = d.dishes.find((x) => x.id === seen.at(-1))
   const categories = [...new Set(d.dishes.map((x) => x.category))].sort((a, b) => a.localeCompare(b, 'pl'))
   const options = d.dishes.filter((x) => (category ? x.category === category : true)).length
 
-  const draw = (c: string | null, before: string[]) => {
-    const next = drawDish(d, date, c, before)
+  const { score, missing } = dish ? availability(d)(dish) : { score: 0, missing: [] }
+
+  const draw = (c: string | null, before: string[], stock = fromStock) => {
+    const next = drawDish(d, date, c, before, stock)
     if (next) setSeen([...before.filter((id) => id !== next.id), next.id])
   }
 
@@ -131,7 +136,23 @@ function Draw({ d, date, close }: { d: Data; date: string; close: () => void }) 
           {categories.map((c) => <option key={c}>{c}</option>)}
         </select>
       )}
-      <p className="drawn" aria-live="polite">{dish?.name}</p>
+      <label className="switch">
+        <span>Najpierw z tego, co mam w domu</span>
+        <input type="checkbox" role="switch" checked={fromStock} onChange={(e) => {
+          const on = e.target.checked
+          localStorage.setItem(STOCK_KEY, on ? '1' : '0')
+          setFromStock(on)
+          draw(category, [], on)
+        }} />
+      </label>
+      <div aria-live="polite">
+        <p className="drawn">{dish?.name}</p>
+        {dish && fromStock && (
+          <p className="muted">
+            {!missing.length ? 'Masz wszystkie składniki.' : `${score === 0 ? 'Nie masz w domu głównych składników. ' : ''}Do kupienia: ${missing.join(', ')}.`}
+          </p>
+        )}
+      </div>
       <div className="row">
         <button className="primary" disabled={!dish} onClick={async () => {
           if (!dish) return
