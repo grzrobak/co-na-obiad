@@ -131,3 +131,6 @@ summary { min-height: 48px; display: flex; align-items: center; font-weight: 600
 .toast button { border: 0; background: none; color: #f19abf; }
 .notice { margin-top: 12px; }
 .notice button { flex: none; }
+.dayActions { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.draw { display: grid; gap: 10px; }
+.card .drawn { margin: 4px 0; font-size: 22px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }

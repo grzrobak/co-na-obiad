@@ -5,7 +5,7 @@ Planowanie obiadów i wspólna lista zakupów. Aplikacja PWA: działa w przeglą
 ## Co potrafi
 
 - **Dania:** obiady ze składnikami, porcjami i przepisem; na start można wstawić 9 przykładów.
-- **Plan:** obiady na tydzień lub inny okres (do 62 dni), z osobną liczbą porcji dla każdego.
+- **Plan:** obiady na tydzień lub inny okres (do 62 dni), z osobną liczbą porcji dla każdego. „Wylosuj” proponuje danie na wybrany dzień i unika powtórek w ciągu 7 dni.
 - **Zakupy:** lista liczona z planu minus zapasy, zaokrąglona do pełnych opakowań, według działów sklepu. Można dopisywać własne pozycje i wysłać listę jako tekst.
 - **Zapasy:** zakupy je uzupełniają, „Ugotowane” zdejmuje składniki. Przyprawy i oleje mają tylko stan „jest / nie ma”.
 - **Bez internetu:** wszystko działa offline, dane są tylko w telefonie. Kopia zapasowa jest w Ustawieniach.

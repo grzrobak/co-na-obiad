@@ -2,13 +2,15 @@ import { useState } from 'react'
 import { save } from '../db'
 import { normalize, type Data } from '../logic/data'
 import { addDays, dayName, daysBetween, shortDate } from '../logic/dates'
+import { drawDish } from '../logic/draw'
 import { cook, uncook } from '../logic/shopping'
-import type { PlanEntry } from '../model'
+import type { Dish, PlanEntry } from '../model'
 import { commit, Field, go, IconButton, Servings } from '../ui'
 
 export function Plan({ d }: { d: Data }) {
   const { settings } = d
   const [custom, setCustom] = useState(false)
+  const [drawing, setDrawing] = useState<string | null>(null)
   const days = daysBetween(settings.from, settings.to)
   const length = days.length
   const setRange = (from: string, to: string) => void save([{ ...settings, from, to }])
@@ -80,13 +82,66 @@ export function Plan({ d }: { d: Data }) {
         <section key={date} aria-label={dayName(date, d.today)}>
           <h2>{dayName(date, d.today)}</h2>
           {d.plan.filter((e) => e.date === date && shown(e)).map((e) => <Entry key={e.id} d={d} e={e} />)}
-          <button className="addRow" onClick={() => go(`plan/${date}`)}>+ Dodaj obiad</button>
+          {drawing === date ? (
+            <Draw d={d} date={date} close={() => setDrawing(null)} />
+          ) : (
+            <div className="dayActions">
+              <button className="addRow" onClick={() => go(`plan/${date}`)}>+ Dodaj obiad</button>
+              {d.dishes.length > 0 && <button className="addRow" onClick={() => setDrawing(date)}>Wylosuj</button>}
+            </div>
+          )}
         </section>
       ))}
       {waiting > 0 && (
         <button className="primary wide" onClick={() => go('zakupy')}>Zobacz listę zakupów</button>
       )}
     </>
+  )
+}
+
+const planDraft = (d: Data, date: string, dish: Dish) => ({
+  id: crypto.randomUUID(), type: 'plan' as const, date, dishId: dish.id, servings: d.settings.servings, cooked: false, createdAt: Date.now(),
+})
+
+/** Propozycja dla niezdecydowanych; do planu trafia dopiero po przyjęciu. */
+function Draw({ d, date, close }: { d: Data; date: string; close: () => void }) {
+  const [category, setCategory] = useState<string | null>(null)
+  const [seen, setSeen] = useState<string[]>(() => {
+    const first = drawDish(d, date, null, [])
+    return first ? [first.id] : []
+  })
+  const dish = d.dishes.find((x) => x.id === seen.at(-1))
+  const categories = [...new Set(d.dishes.map((x) => x.category))].sort((a, b) => a.localeCompare(b, 'pl'))
+  const options = d.dishes.filter((x) => (category ? x.category === category : true)).length
+
+  const draw = (c: string | null, before: string[]) => {
+    const next = drawDish(d, date, c, before)
+    if (next) setSeen([...before.filter((id) => id !== next.id), next.id])
+  }
+
+  return (
+    <div className="card draw">
+      {categories.length > 1 && (
+        <select aria-label="Co losować" value={category ?? ''} onChange={(e) => {
+          const c = e.target.value || null
+          setCategory(c)
+          draw(c, [])
+        }}>
+          <option value="">Dowolny obiad</option>
+          {categories.map((c) => <option key={c}>{c}</option>)}
+        </select>
+      )}
+      <p className="drawn" aria-live="polite">{dish?.name}</p>
+      <div className="row">
+        <button className="primary" disabled={!dish} onClick={async () => {
+          if (!dish) return
+          await commit(`Dodano: ${dish.name}.`, [planDraft(d, date, dish)])
+          close()
+        }}>Dodaj do planu</button>
+        <button disabled={options < 2} onClick={() => draw(category, seen)}>Losuj inne</button>
+        <button onClick={close}>Anuluj</button>
+      </div>
+    </div>
   )
 }
 
@@ -132,7 +187,7 @@ export function DishPicker({ d, date }: { d: Data; date: string }) {
         {dishes.map((x) => (
           <li key={x.id}>
             <button onClick={async () => {
-              await commit(`Dodano: ${x.name}.`, [{ id: crypto.randomUUID(), type: 'plan', date, dishId: x.id, servings: d.settings.servings, cooked: false, createdAt: Date.now() }])
+              await commit(`Dodano: ${x.name}.`, [planDraft(d, date, x)])
               history.back()
             }}>
               <span className="name">{x.name}</span>

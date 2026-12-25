@@ -113,3 +113,21 @@ test('kopia zapasowa odtwarza dane na nowym telefonie', async ({ browser, page }
   await tab(other, 'Dania')
   await expect(other.getByRole('button', { name: 'Leczo' })).toBeVisible()
 })
+
+test('losowanie obiadu na wybrany dzień', async ({ page }) => {
+  await page.goto('./#/dania')
+  await page.getByRole('button', { name: 'Wstaw 9 przykładowych dań' }).click()
+  await tab(page, 'Plan')
+  const day = page.getByRole('region').nth(1) // jutro
+  await day.getByRole('button', { name: 'Wylosuj' }).click()
+  await day.getByLabel('Co losować').selectOption('Zupa')
+  const drawn = day.locator('.drawn')
+  await expect(drawn).toHaveText(/^Zupa/)
+  const first = await drawn.innerText()
+  await day.getByRole('button', { name: 'Losuj inne' }).click()
+  await expect(drawn).not.toHaveText(first)
+  const second = await drawn.innerText()
+  await day.getByRole('button', { name: 'Dodaj do planu' }).click()
+  await expect(day.getByRole('button', { name: second, exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Ugotowane' })).toHaveCount(1)
+})
