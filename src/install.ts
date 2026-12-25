@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { dbHealth } from './db'
 
 interface InstallPrompt extends Event {
   prompt(): Promise<void>
@@ -82,6 +83,11 @@ export async function diagnose(): Promise<string> {
     }
   const reg = await navigator.serviceWorker?.getRegistration()
   lines.push(`Praca offline: ${reg?.active ? 'aktywna' : 'nieaktywna'}, ${navigator.serviceWorker?.controller ? 'steruje stroną' : 'nie steruje stroną'}`)
+  lines.push(
+    dbHealth.stalls
+      ? `Baza danych: zacięcia ${dbHealth.stalls}, ostatnie ${new Date(dbHealth.lastStall!).toLocaleTimeString('pl')}, ${dbHealth.lastError}`
+      : 'Baza danych: bez zacięć',
+  )
   lines.push(`Wersja: ${__BUILD__}`, navigator.userAgent)
   return lines.join('\n')
 }

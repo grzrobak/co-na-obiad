@@ -1,6 +1,5 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
-import { allRecords, save, undo, type Snapshot } from './db'
+import { getRecords, save, subscribe, undo, type Snapshot } from './db'
 import { buildData, suggest, type Data } from './logic/data'
 import { today } from './logic/dates'
 import type { Draft, Product } from './model'
@@ -19,7 +18,7 @@ export function useRoute(): string[] {
 }
 
 export function useData(): Data | null {
-  const records = useLiveQuery(allRecords)
+  const records = useSyncExternalStore(subscribe, getRecords)
   const [now, setNow] = useState(today)
   useEffect(() => {
     const refresh = () => setNow(today())

@@ -48,7 +48,7 @@ Potem uruchom publikację jeszcze raz. Obie wartości trafiają do kodu strony i
 
 ## Jak działa synchronizacja
 
-Każdy telefon ma pełną kopię danych (IndexedDB). Wymiana to: pobranie pliku, połączenie rekord po rekordzie (wygrywa nowsza zmiana) i odesłanie wyniku. Gdy dwa telefony zapiszą plik jednocześnie, nadpisana zmiana jest nadal w telefonie i wraca do pliku przy następnej wymianie. Pliku uszkodzonego, obcego lub z nowszej wersji aplikacja nie nadpisuje.
+Każdy telefon ma pełną kopię danych (localStorage i IndexedDB, patrz `src/db.ts`). Wymiana to: pobranie pliku, połączenie rekord po rekordzie (wygrywa nowsza zmiana) i odesłanie wyniku. Gdy dwa telefony zapiszą plik jednocześnie, nadpisana zmiana jest nadal w telefonie i wraca do pliku przy następnej wymianie. Pliku uszkodzonego, obcego lub z nowszej wersji aplikacja nie nadpisuje.
 
 Dostęp do Google wygasa po krótkim czasie. Odnawia go dotknięcie **Połącz z Google**. Token leży w pamięci przeglądarki wspólnej dla wszystkich stron na `<konto>.github.io`.
 
