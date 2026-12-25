@@ -165,3 +165,21 @@ test('diagnostyka instalacji widzi kompletny manifest i ikony', async ({ page })
   await expect(report).toContainText('icon-maskable-512.png: 200, 512x512')
   await expect(report).toContainText('Praca offline: aktywna')
 })
+
+test('da się zainstalować, nawet gdy coś usunie ze strony odnośnik do manifestu', async ({ browser }) => {
+  const context = await browser.newContext({ serviceWorkers: 'block' })
+  const page = await context.newPage()
+  await page.route('**/co-na-obiad/', async (route) => {
+    const res = await route.fetch()
+    const html = await res.text()
+    expect(html).toContain('rel="manifest"')
+    await route.fulfill({ response: res, body: html.replace(/<link rel="manifest"[^>]*>/, '') })
+  })
+  await page.goto('http://localhost:4173/co-na-obiad/')
+  await expect(page.locator('link[rel=manifest]')).toHaveCount(1)
+  const cdp = await context.newCDPSession(page)
+  await expect.poll(async () => (await cdp.send('Page.getAppManifest')).url).toContain('manifest.webmanifest')
+  // Kontekst testowy działa jak incognito, więc jedyną dopuszczalną przeszkodą jest właśnie to.
+  const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors')
+  expect(installabilityErrors.map((e) => e.errorId).filter((id) => id !== 'in-incognito')).toEqual([])
+})

@@ -12,6 +12,20 @@ let installed = false
 const listeners = new Set<() => void>()
 const changed = () => listeners.forEach((l) => l())
 
+let linkAdded = false
+/**
+ * Bez odnośnika do manifestu Chrome odmawia instalacji. Na części telefonów coś
+ * (np. filtr reklam) usuwa go ze strony, dlatego w razie braku wstawiamy go sami.
+ */
+export function ensureManifest() {
+  if (document.querySelector('link[rel=manifest]')) return
+  const link = document.createElement('link')
+  link.rel = 'manifest'
+  link.href = `${import.meta.env.BASE_URL}manifest.webmanifest`
+  document.head.append(link)
+  linkAdded = true
+}
+
 /** Chrome zgłasza to raz, krótko po otwarciu, dlatego nasłuch rusza przed interfejsem. */
 export function watchInstall() {
   window.addEventListener('beforeinstallprompt', (e) => {
@@ -50,8 +64,9 @@ export async function install(): Promise<string> {
 /** Zbiera to, co Chrome sprawdza przed instalacją. Bez danych z aplikacji. */
 export async function diagnose(): Promise<string> {
   const lines = [`Zgłoszenie instalacji: ${offered ? 'tak' : 'nie'}`, `Tryb: ${isStandalone() ? 'aplikacja' : 'karta'}`]
+  lines.push(`Odnośnik do manifestu: ${linkAdded ? 'brakowało, dodany przez aplikację' : 'w stronie'}`)
   const link = document.querySelector<HTMLLinkElement>('link[rel=manifest]')
-  if (!link) lines.push('Manifest: brak odnośnika')
+  if (!link) lines.push('Manifest: odnośnik znów usunięty')
   else
     try {
       const res = await fetch(link.href, { cache: 'no-store' })
