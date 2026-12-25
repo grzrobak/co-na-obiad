@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { getRecords, save, subscribe, undo, type Snapshot } from './db'
 import { buildData, suggest, type Data } from './logic/data'
 import { today } from './logic/dates'
@@ -43,6 +43,7 @@ function show(m: Message | null) {
   if (m) timer = setTimeout(() => show(null), 10_000)
   listeners.forEach((l) => l())
 }
+export const dismiss = () => show(null)
 export const notify = (text: string) => show({ text, snapshot: null })
 export async function commit(text: string, drafts: Draft[]) {
   const snapshot = await save(drafts)
@@ -138,4 +139,14 @@ export function ProductInput(props: {
       )}
     </div>
   )
+}
+
+/** Otwarty formularz w wierszu przewija na środek, żeby nie chował się pod paskiem i komunikatem. */
+export function useReveal<T extends HTMLElement>() {
+  const ref = useRef<T>(null)
+  useEffect(() => {
+    dismiss()
+    ref.current?.scrollIntoView({ block: 'center' })
+  }, [])
+  return ref
 }

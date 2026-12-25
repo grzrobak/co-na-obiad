@@ -149,3 +149,6 @@ summary { min-height: 48px; display: flex; align-items: center; font-weight: 600
 main .failure { padding: 12px 0; }
 .failure h2 { font-size: 22px; margin-top: 0; }
 .failure .muted { margin-top: 16px; overflow-wrap: anywhere; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.toast { overflow-wrap: anywhere; }
+.toast button { flex: none; }

@@ -4,7 +4,7 @@ import { findProduct, normalize, type Data } from '../logic/data'
 import { setStock } from '../logic/shopping'
 import { baseOf, formatAmount, formatNumber, parseNumber, toBase, UNITS, unitsFor } from '../logic/units'
 import { guessSection, guessTracking, type Draft, type Product, type Unit } from '../model'
-import { commit, go, IconButton, ProductInput } from '../ui'
+import { commit, go, IconButton, ProductInput, useReveal } from '../ui'
 
 export function Pantry({ d }: { d: Data }) {
   const [name, setName] = useState('')
@@ -95,8 +95,13 @@ function StockRow({ d, p }: { d: Data; p: Product }) {
         <IconButton icon="pencil" label={`Zmień produkt: ${p.name}`} onClick={() => go(`zapasy/${p.id}`)} />
       </li>
     )
+  return <StockEdit d={d} p={p} stock={stock} text={text} setText={setText} value={value} />
+}
+
+function StockEdit({ d, p, stock, text, setText, value }: { d: Data; p: Product; stock: number; text: string; setText: (t: string | null) => void; value: number | null }) {
+  const ref = useReveal<HTMLLIElement>()
   return (
-    <li className="editing">
+    <li className="editing" ref={ref}>
       <form onSubmit={async (e) => {
         e.preventDefault()
         if (value === null) return

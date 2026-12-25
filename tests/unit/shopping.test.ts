@@ -3,7 +3,7 @@ import { buildData } from '../../src/logic/data'
 import { addDays, daysBetween } from '../../src/logic/dates'
 import { sampleDrafts } from '../../src/logic/samples'
 import { computeList, cook, finishShopping, setStock, uncook } from '../../src/logic/shopping'
-import { formatAmount, parseQuantity, toBase } from '../../src/logic/units'
+import { formatAmount, parseQuantity, shoppingUnits, splitQuantity, toBase } from '../../src/logic/units'
 import { merge, parse, serialize } from '../../src/sync/merge'
 import type { AppRecord, Dish, Draft, Ingredient, Product, Unit } from '../../src/model'
 
@@ -150,4 +150,14 @@ it('przykładowe dania są kompletne i przechodzą przez kopię zapasową', () =
 it('czyta dane z pierwszej wersji aplikacji', () => {
   const old = { id: 'x', type: 'zakup', name: 'Ser', quantity: '', section: 'Inne', done: false, createdAt: 1, updatedAt: 1, deviceId: 'a', deleted: false }
   expect(parse(JSON.stringify({ app: 'co-na-obiad', schema: 1, records: [old] }))).toEqual([old])
+})
+
+it('dobiera jednostki na liście zakupów i rozdziela zapisaną ilość', () => {
+  const p = { unit: 'g', pack: 500, tracking: 'ilosc', pieceWeight: null, glassWeight: null } as Product
+  expect(shoppingUnits(p)[0]).toBe('opak.')
+  expect(shoppingUnits({ ...p, pack: null })[0]).toBe('g')
+  expect(shoppingUnits(undefined)[0]).toBe('szt.')
+  for (const u of shoppingUnits(p)) expect(parseQuantity(p, `2 ${u}`)).toBeGreaterThan(0)
+  expect(splitQuantity('0,5 kg')).toEqual({ amount: '0,5', unit: 'kg' })
+  expect(splitQuantity('duży')).toBeNull()
 })

@@ -60,7 +60,11 @@ async function phone(browser: Browser, drive: FakeDrive, email: string, path = '
 
 const add = async (p: Page, name: string, qty = '') => {
   await p.getByLabel('Produkt', { exact: true }).fill(name)
-  await p.getByLabel('Ilość', { exact: true }).fill(qty)
+  const [amount, unit] = qty.split(' ')
+  if (amount) {
+    await p.getByLabel('Ilość', { exact: true }).fill(amount)
+    await p.getByLabel('Jednostka', { exact: true }).selectOption(unit)
+  }
   await p.getByRole('button', { name: 'Dodaj' }).click()
   await expect(p.getByRole('checkbox', { name })).toBeVisible()
 }
@@ -144,7 +148,8 @@ test('edycja, usunięcie i cofnięcie', async ({ browser }) => {
   const page = await phone(browser, new FakeDrive(), 'x@example.com')
   await add(page, 'Ser')
   await page.getByRole('button', { name: 'Zmień: Ser' }).click()
-  await page.getByLabel('Ilość produktu').fill('200 g')
+  await page.getByLabel('Ilość produktu').fill('200')
+  await page.getByLabel('Jednostka produktu').selectOption('g')
   await page.getByRole('button', { name: 'Zapisz' }).click()
   await expect(page.getByText('200 g')).toBeVisible()
   await page.getByRole('button', { name: 'Zmień: Ser' }).click()

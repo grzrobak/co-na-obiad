@@ -3,13 +3,15 @@ import { save } from '../db'
 import { findProduct, type Data } from '../logic/data'
 import { shortDate } from '../logic/dates'
 import { computeList, finishShopping, itemLabel, setStock, type ToBuy } from '../logic/shopping'
-import { formatAmount, formatNumber, parseNumber, parseQuantity } from '../logic/units'
+import { formatAmount, formatNumber, parseNumber, parseQuantity, shoppingUnits, splitQuantity } from '../logic/units'
 import { guessSection, type ShoppingItem } from '../model'
-import { commit, IconButton, notify, ProductInput } from '../ui'
+import { commit, IconButton, notify, ProductInput, useReveal } from '../ui'
 
 export function Shopping({ d }: { d: Data }) {
   const [name, setName] = useState('')
-  const [quantity, setQuantity] = useState('')
+  const [amount, setAmount] = useState('')
+  const [unit, setUnit] = useState<string | null>(null)
+  const [error, setError] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
   const { toBuy, atHome } = computeList(d)
   const manual = d.items.filter((i) => !i.done)
@@ -20,17 +22,25 @@ export function Shopping({ d }: { d: Data }) {
   }
   const nameOf = (i: ShoppingItem) => d.productById.get(i.productId ?? '')?.name ?? i.name
 
+  const known = findProduct(d.products, name)
+  const units = shoppingUnits(known)
+  const currentUnit = unit && units.includes(unit) ? unit : units[0]
+
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (!name.trim()) return
-    const p = findProduct(d.products, name)
+    if (!name.trim()) return setError('Wpisz nazwę produktu.')
+    if (amount.trim() && !parseNumber(amount)) return setError('Ilość musi być liczbą większą od zera.')
+    const p = known
+    const quantity = amount.trim() ? `${amount.trim()} ${currentUnit}` : ''
     await save([{
-      id: crypto.randomUUID(), type: 'zakup', name: name.trim(), quantity: quantity.trim(), section: p?.section ?? guessSection(name),
+      id: crypto.randomUUID(), type: 'zakup', name: name.trim(), quantity, section: p?.section ?? guessSection(name),
       done: false, createdAt: Date.now(), auto: false, productId: p?.id ?? null,
       amount: (p && p.tracking === 'ilosc' && parseQuantity(p, quantity)) || null,
     }])
     setName('')
-    setQuantity('')
+    setAmount('')
+    setUnit(null)
+    setError('')
     document.getElementById('nazwa')?.focus()
   }
 
@@ -129,11 +139,13 @@ export function Shopping({ d }: { d: Data }) {
 
   return (
     <>
-      <form className="add" onSubmit={submit}>
+      <form className="add pantry" onSubmit={submit}>
         <ProductInput id="nazwa" products={d.products} label="Produkt" placeholder="Dopisz produkt" value={name} onChange={setName} />
-        <input aria-label="Ilość" placeholder="Ilość" value={quantity} onChange={(e) => setQuantity(e.target.value)} autoComplete="off" enterKeyHint="done" />
+        <input inputMode="decimal" aria-label="Ilość" placeholder="Ilość" value={amount} onChange={(e) => setAmount(e.target.value)} autoComplete="off" enterKeyHint="done" />
+        <select aria-label="Jednostka" value={currentUnit} onChange={(e) => setUnit(e.target.value)}>{units.map((u) => <option key={u}>{u}</option>)}</select>
         <button className="primary">Dodaj</button>
       </form>
+      {error && <p className="error" role="alert">{error}</p>}
       <div className="split">
         <span className="muted" aria-live="polite">
           {done.length ? `W koszyku: ${done.length} z ${left + done.length}` : `Obiady do ${shortDate(d.settings.to)}`}
@@ -182,46 +194,70 @@ export function Shopping({ d }: { d: Data }) {
 }
 
 function EditRow({ d, item, close }: { d: Data; item: ShoppingItem; close: () => void }) {
+  const ref = useReveal<HTMLLIElement>()
   const p = item.productId ? d.productById.get(item.productId) : undefined
   // Produkt z bazy ma ilość liczbową, żeby do zapasów trafiło tyle, ile naprawdę kupiono.
   const counted = p?.tracking === 'ilosc' && (item.auto || item.amount != null)
+  const old = splitQuantity(item.quantity)
   const [name, setName] = useState(item.name)
-  const [quantity, setQuantity] = useState(counted ? (item.amount ? formatNumber(item.amount) : '') : item.quantity)
+  const [text, setText] = useState(counted ? (item.amount ? formatNumber(item.amount) : '') : (old?.amount ?? ''))
+  const [unit, setUnit] = useState(old?.unit ?? null)
   const [section, setSection] = useState(item.section)
-  const amount = parseNumber(quantity)
+  const amount = parseNumber(text)
+  const invalid = counted ? !amount : !name.trim() || (text.trim() !== '' && !amount)
+
+  const found = findProduct(d.products, name)
+  const units = shoppingUnits(found)
+  if (old && !units.includes(old.unit)) units.push(old.unit)
+  const currentUnit = unit && units.includes(unit) ? unit : units[0]
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (counted) {
-      if (!amount) return
-      await save([{ ...item, amount }])
-    } else {
-      if (!name.trim()) return
-      const found = findProduct(d.products, name)
-      await save([{
-        ...item, name: name.trim(), quantity: quantity.trim(), section, productId: found?.id ?? null,
-        amount: (found && found.tracking === 'ilosc' && parseQuantity(found, quantity)) || null,
-      }])
-    }
+    if (invalid) return
     close()
+    if (counted) return void (await save([{ ...item, amount }]))
+    // Dawny opis słowny (np. „duży”) zostaje, dopóki ktoś nie wpisze liczby.
+    const quantity = text.trim() ? `${text.trim()} ${currentUnit}` : old ? '' : item.quantity
+    await save([{
+      ...item, name: name.trim(), quantity, section, productId: found?.id ?? null,
+      amount: (found && found.tracking === 'ilosc' && parseQuantity(found, quantity)) || null,
+    }])
+  }
+
+  async function remove() {
+    close()
+    // Ten sam produkt może być na liście osobno, bo wynika z planu. Bez wyjaśnienia
+    // wyglądałoby to, jakby usuwanie nie zadziałało.
+    const planned = item.auto ? undefined : computeList(d).toBuy.find((r) => r.product.id === item.productId)
+    await commit(
+      item.auto
+        ? `${item.name}: usunięto z koszyka, ale nadal potrzebne do obiadu.`
+        : planned
+          ? `Usunięto dopisaną pozycję. ${planned.product.name} zostaje do: ${planned.dishes.join(', ')}.`
+          : `Usunięto: ${item.name}.`,
+      [{ ...item, deleted: true }],
+    )
   }
 
   return (
-    <li className="editing">
+    <li className="editing" ref={ref}>
       <form onSubmit={submit}>
         {counted ? (
-          <label className="inline"><span className="name">{p.name}</span><input autoFocus inputMode="decimal" aria-label="Ilość produktu" value={quantity} onChange={(e) => setQuantity(e.target.value)} /> {p.unit}</label>
+          <label className="inline"><span className="name">{p.name}</span><input inputMode="decimal" aria-label="Ilość produktu" value={text} onChange={(e) => setText(e.target.value)} /> {p.unit}</label>
         ) : (
           <>
-            <input autoFocus aria-label="Nazwa produktu" value={name} disabled={item.auto} onChange={(e) => setName(e.target.value)} />
-            <input aria-label="Ilość produktu" placeholder="Ilość" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+            <input aria-label="Nazwa produktu" value={name} disabled={item.auto} onChange={(e) => setName(e.target.value)} />
+            <div className="pair">
+              <input inputMode="decimal" aria-label="Ilość produktu" placeholder="Ilość" value={text} onChange={(e) => setText(e.target.value)} />
+              <select aria-label="Jednostka produktu" value={currentUnit} onChange={(e) => setUnit(e.target.value)}>{units.map((u) => <option key={u}>{u}</option>)}</select>
+            </div>
             {!p && <select aria-label="Dział sklepu" value={section} onChange={(e) => setSection(e.target.value)}>{d.settings.sections.map((s) => <option key={s}>{s}</option>)}</select>}
           </>
         )}
         <div className="row">
-          <button className="primary" disabled={counted && !amount}>Zapisz</button>
+          <button className="primary" disabled={invalid}>Zapisz</button>
           <button type="button" onClick={close}>Anuluj</button>
-          <button type="button" className="danger" onClick={() => void commit('Usunięto z listy.', [{ ...item, deleted: true }]).then(close)}>Usuń</button>
+          <button type="button" className="danger" onClick={() => void remove()}>Usuń</button>
         </div>
       </form>
     </li>

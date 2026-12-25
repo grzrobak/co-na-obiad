@@ -64,3 +64,17 @@ export function parseQuantity(p: Product, text: string): number | null {
   const unit = m[2] === '' ? p.unit : UNITS.find((u) => u.replace('.', '') === m[2].replace('.', ''))
   return unit ? toBase(p, n, unit) : null
 }
+
+/** Jednostki do wyboru na liście zakupów, najwygodniejsza pierwsza. */
+export function shoppingUnits(p: Product | undefined): string[] {
+  if (!p) return ['szt.', 'opak.', 'g', 'dag', 'kg', 'ml', 'l']
+  if (p.tracking === 'jest') return ['opak.', 'szt.', 'g', 'dag', 'kg', 'ml', 'l']
+  const units = unitsFor(p)
+  return [...(p.pack ? ['opak.'] : []), p.unit, ...units.filter((u) => u !== p.unit)]
+}
+
+/** Rozdziela zapis „500 g” na liczbę i jednostkę; null, gdy to inny tekst. */
+export function splitQuantity(text: string): { amount: string; unit: string } | null {
+  const m = text.trim().match(/^([\d.,]+)\s*(\S+)$/)
+  return m && parseNumber(m[1]) !== null ? { amount: m[1], unit: m[2] } : null
+}

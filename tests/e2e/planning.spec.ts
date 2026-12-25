@@ -207,3 +207,39 @@ test('odhaczona pozycja zostaje na miejscu z ptaszkiem i da się ją odznaczyć'
   await expect(checkbox(page, 'Koperek')).toHaveCount(0)
   await expect(checkbox(page, 'Cukinia')).toBeVisible()
 })
+
+test('dopisana pozycja: ilość z klawiaturą numeryczną, edycja na dole listy i usuwanie', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 })
+  await page.goto('./#/dania')
+  await page.getByRole('button', { name: 'Wstaw 9 przykładowych dań' }).click()
+  await planFirstDay(page, 'Leczo')
+  await tab(page, 'Zakupy')
+  const amount = page.getByLabel('Ilość', { exact: true })
+  await expect(amount).toHaveAttribute('inputmode', 'decimal')
+  const add = async (name: string, n: string) => {
+    await page.getByLabel('Produkt', { exact: true }).fill(name)
+    await amount.fill(n)
+    await page.getByRole('button', { name: 'Dodaj', exact: true }).click()
+  }
+  await add('Papier', '2')
+  await expect(page.locator('li', { hasText: 'Papier' })).toContainText('2 szt.')
+
+  // Przycisk ma być naprawdę widoczny, a nie schowany pod paskiem lub komunikatem.
+  await page.getByRole('button', { name: 'Zmień: Papier' }).click()
+  const remove = page.getByRole('button', { name: 'Usuń', exact: true })
+  const onTop = () => remove.evaluate((b) => {
+    const r = b.getBoundingClientRect()
+    return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b
+  })
+  await expect.poll(onTop).toBe(true)
+  await remove.click()
+  await expect(checkbox(page, 'Papier')).toHaveCount(0)
+
+  // Produkt potrzebny też do obiadu: znika tylko dopisany, z wyjaśnieniem.
+  await add('Cebula', '1')
+  await expect(checkbox(page, 'Cebula')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Zmień: Cebula' }).click()
+  await remove.click()
+  await expect(checkbox(page, 'Cebula')).toHaveCount(1)
+  await expect(page.getByText('Cebula zostaje do: Leczo.')).toBeVisible()
+})
