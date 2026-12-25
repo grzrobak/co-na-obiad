@@ -2,12 +2,14 @@ import type { BaseUnit, Product, Unit } from '../model'
 
 const MASS: Partial<Record<Unit, number>> = { g: 1, dag: 10, kg: 1000 }
 const VOLUME: Partial<Record<Unit, number>> = { ml: 1, l: 1000, szklanka: 250, łyżka: 15, łyżeczka: 5 }
-export const UNITS: Unit[] = ['g', 'dag', 'kg', 'ml', 'l', 'szt.', 'szklanka', 'łyżka', 'łyżeczka']
+export const UNITS: Unit[] = ['szt.', 'opak.', 'g', 'dag', 'kg', 'ml', 'l', 'szklanka', 'łyżka', 'łyżeczka']
 
-type Convertible = Pick<Product, 'unit' | 'pieceWeight' | 'glassWeight'>
+type Convertible = Pick<Product, 'unit' | 'pack' | 'pieceWeight' | 'glassWeight'>
 
 /** Zamienia ilość na jednostkę bazową produktu; null, gdy nie wiadomo jak. */
 export function toBase(p: Convertible, amount: number, unit: Unit): number | null {
+  if (unit === p.unit) return amount
+  if (unit === 'opak.') return p.pack && amount * p.pack
   const mass = MASS[unit]
   const volume = VOLUME[unit]
   const perMl = p.glassWeight ? p.glassWeight / 250 : null
@@ -21,16 +23,36 @@ export function toBase(p: Convertible, amount: number, unit: Unit): number | nul
       if (mass) return perMl && (amount * mass) / perMl
       return p.pieceWeight && amount * p.pieceWeight
     case 'szt.':
-      if (unit === 'szt.') return amount
       return mass && p.pieceWeight ? (amount * mass) / p.pieceWeight : null
+    case 'opak.': {
+      const size = mass ?? volume
+      return size && p.pieceWeight ? (amount * size) / p.pieceWeight : null
+    }
   }
 }
 
-export const unitsFor = (p: Convertible) => UNITS.filter((u) => toBase(p, 1, u) !== null)
+export interface Conversion {
+  field: 'pack' | 'pieceWeight' | 'glassWeight'
+  question: string
+}
+
+/** O co trzeba zapytać, żeby przeliczać tę jednostkę; null, gdy już wiadomo albo się nie da. */
+export function conversionFor(p: Convertible, unit: Unit): Conversion | null {
+  if (toBase(p, 1, unit) !== null) return null
+  if (unit === 'opak.') return { field: 'pack', question: `Ile ${p.unit} jest w 1 opakowaniu?` }
+  if (p.unit === 'opak.') {
+    if (unit === 'szt.') return null
+    return { field: 'pieceWeight', question: `Ile ${MASS[unit] ? 'g' : 'ml'} ma 1 opakowanie?` }
+  }
+  if (unit === 'szt.') return { field: 'pieceWeight', question: `Ile ${p.unit} ma 1 sztuka?` }
+  if (p.unit === 'szt.') return MASS[unit] ? { field: 'pieceWeight', question: 'Ile g waży 1 sztuka?' } : null
+  return { field: 'glassWeight', question: 'Ile g waży szklanka (250 ml)?' }
+}
 
 export function baseOf(unit: Unit): BaseUnit {
   if (MASS[unit]) return 'g'
-  return VOLUME[unit] ? 'ml' : 'szt.'
+  if (VOLUME[unit]) return 'ml'
+  return unit === 'opak.' ? 'opak.' : 'szt.'
 }
 
 const nf = new Intl.NumberFormat('pl', { maximumFractionDigits: 2, useGrouping: false })
@@ -60,17 +82,16 @@ export function parseQuantity(p: Product, text: string): number | null {
   const m = text.trim().toLocaleLowerCase('pl').match(/^([\d.,]+)\s*(\S*)$/)
   const n = m && parseNumber(m[1])
   if (!m || n === null) return null
-  if (/^opak/.test(m[2])) return p.pack && n * p.pack
   const unit = m[2] === '' ? p.unit : UNITS.find((u) => u.replace('.', '') === m[2].replace('.', ''))
   return unit ? toBase(p, n, unit) : null
 }
 
-/** Jednostki do wyboru na liście zakupów, najwygodniejsza pierwsza. */
-export function shoppingUnits(p: Product | undefined): string[] {
-  if (!p) return ['szt.', 'opak.', 'g', 'dag', 'kg', 'ml', 'l']
-  if (p.tracking === 'jest') return ['opak.', 'szt.', 'g', 'dag', 'kg', 'ml', 'l']
-  const units = unitsFor(p)
-  return [...(p.pack ? ['opak.'] : []), p.unit, ...units.filter((u) => u !== p.unit)]
+/** Wszystkie jednostki, najwygodniejsza dla produktu pierwsza. */
+export function shoppingUnits(p: Product | undefined): Unit[] {
+  const all = UNITS.slice(0, 7)
+  if (!p) return all
+  const first: Unit = p.pack || p.tracking === 'jest' ? 'opak.' : p.unit
+  return [first, ...all.filter((u) => u !== first)]
 }
 
 /** Rozdziela zapis „500 g” na liczbę i jednostkę; null, gdy to inny tekst. */

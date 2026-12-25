@@ -1,17 +1,20 @@
 import { useState, type FormEvent } from 'react'
 import { findProduct, type Data } from '../logic/data'
-import { baseOf, formatNumber, parseNumber, UNITS, unitsFor } from '../logic/units'
-import { CATEGORIES, guessSection, guessTracking, type Dish, type Draft, type Ingredient, type Unit } from '../model'
-import { back, commit, Field, go, IconButton, ProductInput } from '../ui'
+import { baseOf, formatNumber, parseNumber, UNITS } from '../logic/units'
+import { CATEGORIES, guessSection, guessTracking, guessUnit, type Dish, type Draft, type Ingredient, type Unit } from '../model'
+import { back, commit, ConversionField, Field, go, IconButton, ProductInput, withConversion } from '../ui'
 
 interface Row {
   key: string
   name: string
   amount: string
   unit: Unit
+  /** Czy jednostkę wybrał użytkownik; inaczej podpowiada ją nazwa produktu. */
+  chosen: boolean
+  conversion: string
   optional: boolean
 }
-const emptyRow = (): Row => ({ key: crypto.randomUUID(), name: '', amount: '', unit: 'g', optional: false })
+const emptyRow = (): Row => ({ key: crypto.randomUUID(), name: '', amount: '', unit: 'g', chosen: false, conversion: '', optional: false })
 
 export function DishEditor({ d, dish }: { d: Data; dish: Dish | undefined }) {
   const [name, setName] = useState(dish?.name ?? '')
@@ -23,6 +26,8 @@ export function DishEditor({ d, dish }: { d: Data; dish: Dish | undefined }) {
       name: d.productById.get(i.productId)?.name ?? '',
       amount: i.amount === null ? '' : formatNumber(i.amount),
       unit: i.unit,
+      chosen: true,
+      conversion: '',
       optional: i.optional,
     })),
     emptyRow(),
@@ -35,8 +40,7 @@ export function DishEditor({ d, dish }: { d: Data; dish: Dish | undefined }) {
       const next = old.map((r) => {
         if (r.key !== key) return r
         const row = { ...r, ...patch }
-        const p = patch.name !== undefined ? findProduct(d.products, row.name) : undefined
-        if (p && p.tracking === 'ilosc' && !unitsFor(p).includes(row.unit)) row.unit = p.unit
+        if (patch.name !== undefined && !row.chosen) row.unit = findProduct(d.products, row.name)?.unit ?? guessUnit(row.name)
         return row
       })
       return next.at(-1)!.name.trim() ? [...next, emptyRow()] : next
@@ -65,6 +69,8 @@ export function DishEditor({ d, dish }: { d: Data; dish: Dish | undefined }) {
         drafts.push(draft)
         products.push((p = { ...draft, updatedAt: 0, deviceId: '', deleted: false }))
       }
+      const converted = withConversion(p, r.unit, r.conversion)
+      if (converted !== p) drafts.push(converted)
       if (ingredients.some((i) => i.productId === p.id)) return setError(`„${p.name}” jest na liście dwa razy. Zostaw jedną pozycję z łączną ilością.`)
       ingredients.push({ productId: p.id, amount, unit: r.unit, optional: r.optional })
     }
@@ -91,20 +97,20 @@ export function DishEditor({ d, dish }: { d: Data; dish: Dish | undefined }) {
       <p className="muted">Podaj ilości na cały obiad. Zostaw ilość pustą, jeśli składnik jest do smaku.</p>
       {rows.map((r, n) => {
         const p = findProduct(d.products, r.name)
-        const units = p && p.tracking === 'ilosc' ? unitsFor(p) : UNITS
         return (
           <div className="card ingredient" key={r.key} role="group" aria-label={r.name || 'Nowy składnik'}>
             <ProductInput products={d.products} label={`Składnik ${n + 1}`} placeholder="Nowy składnik" value={r.name} onChange={(v) => change(r.key, { name: v })} />
             {r.name.trim() && (
               <div className="amounts">
                 <input inputMode="decimal" aria-label={`Ilość ${n + 1}`} placeholder="Ilość" value={r.amount} onChange={(e) => change(r.key, { amount: e.target.value })} />
-                <select aria-label={`Jednostka ${n + 1}`} value={r.unit} onChange={(e) => change(r.key, { unit: e.target.value as Unit })}>
-                  {(units.includes(r.unit) ? units : [r.unit, ...units]).map((u) => <option key={u}>{u}</option>)}
+                <select aria-label={`Jednostka ${n + 1}`} value={r.unit} onChange={(e) => change(r.key, { unit: e.target.value as Unit, chosen: true, conversion: '' })}>
+                  {UNITS.map((u) => <option key={u}>{u}</option>)}
                 </select>
                 <label className="check"><input type="checkbox" checked={r.optional} onChange={(e) => change(r.key, { optional: e.target.checked })} />opcjonalnie</label>
                 <IconButton icon="close" label={`Usuń składnik: ${r.name}`} onClick={() => setRows(rows.filter((x) => x.key !== r.key))} />
               </div>
             )}
+            {r.amount.trim() && <ConversionField product={p} unit={r.unit} value={r.conversion} onChange={(conversion) => change(r.key, { conversion })} note="Bez tego lista pokaże tę ilość osobno, a zapasy się nie zmienią." />}
           </div>
         )
       })}

@@ -2,21 +2,21 @@ import { useState, type FormEvent } from 'react'
 import { save } from '../db'
 import { findProduct, normalize, type Data } from '../logic/data'
 import { setStock } from '../logic/shopping'
-import { baseOf, formatAmount, formatNumber, parseNumber, toBase, UNITS, unitsFor } from '../logic/units'
-import { guessSection, guessTracking, type Draft, type Product, type Unit } from '../model'
-import { commit, go, IconButton, ProductInput, useReveal } from '../ui'
+import { baseOf, conversionFor, formatAmount, formatNumber, parseNumber, toBase, UNITS } from '../logic/units'
+import { guessSection, guessTracking, guessUnit, type Draft, type Product, type Unit } from '../model'
+import { commit, ConversionField, go, IconButton, ProductInput, useReveal, withConversion } from '../ui'
 
 export function Pantry({ d }: { d: Data }) {
   const [name, setName] = useState('')
   const [amount, setAmount] = useState('')
-  const [unit, setUnit] = useState<Unit>('g')
+  const [unit, setUnit] = useState<Unit | null>(null)
+  const [conversion, setConversion] = useState('')
   const [error, setError] = useState('')
   const [all, setAll] = useState(false)
 
   const known = findProduct(d.products, name)
   const staple = known ? known.tracking === 'jest' : guessTracking(name) === 'jest'
-  const units = known ? unitsFor(known) : UNITS
-  const current = units.includes(unit) ? unit : units[0]
+  const current = unit ?? known?.unit ?? guessUnit(name)
   const has = (p: Product) => (d.stock.get(p.id) ?? 0) > 0
   const q = normalize(name)
   const shown = d.products.filter((p) => (all || has(p)) && (!q || normalize(p.name).includes(q)))
@@ -36,11 +36,20 @@ export function Pantry({ d }: { d: Data }) {
       drafts.push(draft)
       p = { ...draft, updatedAt: 0, deviceId: '', deleted: false }
     }
+    const converted = withConversion(p, current, conversion)
+    if (converted !== p) drafts.push((p = converted))
+    const amountInBase = staple ? 1 : toBase(p, n!, current)
+    if (amountInBase === null) {
+      const c = conversionFor(p, current)
+      return setError(c ? `${c.question} Wpisz liczbę większą od zera.` : `Produkt „${p.name}” jest liczony w innej jednostce (${p.unit}). Zmienisz ją ołówkiem przy produkcie.`)
+    }
     const stock = d.stock.get(p.id) ?? 0
-    drafts.push(...setStock(d, p.id, staple ? 1 : stock + (toBase(p, n!, current) ?? 0)))
+    drafts.push(...setStock(d, p.id, staple ? 1 : stock + amountInBase))
     await commit(`W zapasach: ${p.name}.`, drafts)
     setName('')
     setAmount('')
+    setUnit(null)
+    setConversion('')
     setError('')
   }
 
@@ -51,10 +60,11 @@ export function Pantry({ d }: { d: Data }) {
         {!staple && (
           <>
             <input inputMode="decimal" aria-label="Ilość" placeholder="Ilość" value={amount} onChange={(e) => setAmount(e.target.value)} />
-            <select aria-label="Jednostka" value={current} onChange={(e) => setUnit(e.target.value as Unit)}>{units.map((u) => <option key={u}>{u}</option>)}</select>
+            <select aria-label="Jednostka" value={current} onChange={(e) => (setUnit(e.target.value as Unit), setConversion(''))}>{UNITS.map((u) => <option key={u}>{u}</option>)}</select>
           </>
         )}
         <button className="primary">Dodaj</button>
+        {!staple && <ConversionField product={known} unit={current} value={conversion} onChange={setConversion} note="Aplikacja zapamięta to dla tego produktu." />}
       </form>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="tabs" role="group" aria-label="Które produkty pokazać">

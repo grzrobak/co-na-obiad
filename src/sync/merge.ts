@@ -48,7 +48,7 @@ const fits = (v: unknown, shape: Shape) =>
 const META: Shape = { id: isString, updatedAt: isNumber, deviceId: isString, deleted: isBool }
 const SHAPES: Record<AppRecord['type'], Shape> = {
   produkt: {
-    name: isString, section: isString, unit: oneOf('g', 'ml', 'szt.'), tracking: oneOf('ilosc', 'jest'),
+    name: isString, section: isString, unit: oneOf('g', 'ml', 'szt.', 'opak.'), tracking: oneOf('ilosc', 'jest'),
     pack: orNull(isPositive), pieceWeight: orNull(isPositive), glassWeight: orNull(isPositive),
   },
   danie: {

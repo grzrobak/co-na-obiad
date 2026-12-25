@@ -3,8 +3,9 @@ import { buildData } from '../../src/logic/data'
 import { addDays, daysBetween } from '../../src/logic/dates'
 import { sampleDrafts } from '../../src/logic/samples'
 import { computeList, cook, finishShopping, setStock, uncook } from '../../src/logic/shopping'
-import { formatAmount, parseQuantity, shoppingUnits, splitQuantity, toBase } from '../../src/logic/units'
+import { conversionFor, formatAmount, parseQuantity, shoppingUnits, splitQuantity, toBase } from '../../src/logic/units'
 import { merge, parse, serialize } from '../../src/sync/merge'
+import { guessUnit } from '../../src/model'
 import type { AppRecord, Dish, Draft, Ingredient, Product, Unit } from '../../src/model'
 
 const NOW = '2026-12-25'
@@ -119,12 +120,12 @@ describe('trudne przypadki', () => {
 })
 
 it('zamienia jednostki', () => {
-  const p = { unit: 'g', pieceWeight: 150, glassWeight: 170 } as Product
+  const p = { unit: 'g', pack: 500, pieceWeight: 150, glassWeight: 170 } as Product
   expect(toBase(p, 1.5, 'kg')).toBe(1500)
   expect(toBase(p, 2, 'szt.')).toBe(300)
   expect(toBase(p, 1, 'szklanka')).toBeCloseTo(170)
-  expect(toBase({ unit: 'szt.', pieceWeight: 100, glassWeight: null }, 250, 'g')).toBe(2.5)
-  expect(toBase({ unit: 'szt.', pieceWeight: null, glassWeight: null }, 250, 'g')).toBeNull()
+  expect(toBase({ unit: 'szt.', pack: null, pieceWeight: 100, glassWeight: null }, 250, 'g')).toBe(2.5)
+  expect(toBase({ unit: 'szt.', pack: null, pieceWeight: null, glassWeight: null }, 250, 'g')).toBeNull()
   expect(parseQuantity(p, '0,5 kg')).toBe(500)
   expect(parseQuantity(p, 'trochę')).toBeNull()
   expect(formatAmount(1200, 'g')).toBe('1,2 kg')
@@ -158,7 +159,29 @@ it('dobiera jednostki na liście zakupów i rozdziela zapisaną ilość', () => 
   expect(shoppingUnits(p)[0]).toBe('opak.')
   expect(shoppingUnits({ ...p, pack: null })[0]).toBe('g')
   expect(shoppingUnits(undefined)[0]).toBe('szt.')
-  for (const u of shoppingUnits(p)) expect(parseQuantity(p, `2 ${u}`)).toBeGreaterThan(0)
+  expect(shoppingUnits(p)).toEqual(expect.arrayContaining(['szt.', 'opak.', 'g', 'kg']))
   expect(splitQuantity('0,5 kg')).toEqual({ amount: '0,5', unit: 'kg' })
   expect(splitQuantity('duży')).toBeNull()
+})
+
+it('pyta tylko o potrzebny przelicznik, a po odpowiedzi umie przeliczyć', () => {
+  const base = { pack: null, pieceWeight: null, glassWeight: null }
+  for (const unit of ['g', 'ml', 'szt.', 'opak.'] as const) {
+    const p = { ...base, unit }
+    expect(toBase(p, 3, unit)).toBe(3)
+    for (const u of ['szt.', 'opak.', 'g', 'dag', 'kg', 'ml', 'l', 'szklanka', 'łyżka', 'łyżeczka'] as Unit[]) {
+      const c = conversionFor(p, u)
+      if (c) expect(toBase({ ...p, [c.field]: 100 }, 1, u)).toBeGreaterThan(0)
+    }
+  }
+  expect(conversionFor({ ...base, unit: 'g' }, 'szt.')?.question).toBe('Ile g ma 1 sztuka?')
+  expect(conversionFor({ ...base, unit: 'g' }, 'kg')).toBeNull()
+  expect(toBase({ ...base, unit: 'opak.', pieceWeight: 700 }, 350, 'g')).toBe(0.5)
+  expect(toBase({ ...base, unit: 'g', pack: 700 }, 2, 'opak.')).toBe(1400)
+})
+
+it('podpowiada jednostkę po nazwie', () => {
+  expect(['cebula', 'Jajka', 'papryka', 'pomidory'].map(guessUnit)).toEqual(['szt.', 'szt.', 'szt.', 'szt.'])
+  expect(['makaron', 'mięso mielone', 'bułka tarta', 'papryka słodka'].map(guessUnit)).toEqual(['g', 'g', 'g', 'g'])
+  expect(['mleko', 'passata pomidorowa'].map(guessUnit)).toEqual(['ml', 'opak.'])
 })

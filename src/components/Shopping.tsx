@@ -4,13 +4,14 @@ import { findProduct, type Data } from '../logic/data'
 import { shortDate } from '../logic/dates'
 import { computeList, finishShopping, itemLabel, setStock, type ToBuy } from '../logic/shopping'
 import { formatAmount, formatNumber, parseNumber, parseQuantity, shoppingUnits, splitQuantity } from '../logic/units'
-import { guessSection, type ShoppingItem } from '../model'
-import { commit, IconButton, notify, ProductInput, useReveal } from '../ui'
+import { guessSection, guessUnit, type ShoppingItem, type Unit } from '../model'
+import { commit, ConversionField, IconButton, notify, ProductInput, useReveal, withConversion } from '../ui'
 
 export function Shopping({ d }: { d: Data }) {
   const [name, setName] = useState('')
   const [amount, setAmount] = useState('')
-  const [unit, setUnit] = useState<string | null>(null)
+  const [unit, setUnit] = useState<Unit | null>(null)
+  const [conversion, setConversion] = useState('')
   const [error, setError] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
   const { toBuy, atHome } = computeList(d)
@@ -24,15 +25,16 @@ export function Shopping({ d }: { d: Data }) {
 
   const known = findProduct(d.products, name)
   const units = shoppingUnits(known)
-  const currentUnit = unit && units.includes(unit) ? unit : units[0]
+  const guessed = guessUnit(name)
+  const currentUnit: Unit = unit ?? (known ? units[0] : name.trim() && guessed !== 'g' ? guessed : 'szt.')
 
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!name.trim()) return setError('Wpisz nazwę produktu.')
     if (amount.trim() && !parseNumber(amount)) return setError('Ilość musi być liczbą większą od zera.')
-    const p = known
+    const p = known && withConversion(known, currentUnit, conversion)
     const quantity = amount.trim() ? `${amount.trim()} ${currentUnit}` : ''
-    await save([{
+    await save([...(p && p !== known ? [p] : []), {
       id: crypto.randomUUID(), type: 'zakup', name: name.trim(), quantity, section: p?.section ?? guessSection(name),
       done: false, createdAt: Date.now(), auto: false, productId: p?.id ?? null,
       amount: (p && p.tracking === 'ilosc' && parseQuantity(p, quantity)) || null,
@@ -40,6 +42,7 @@ export function Shopping({ d }: { d: Data }) {
     setName('')
     setAmount('')
     setUnit(null)
+    setConversion('')
     setError('')
     document.getElementById('nazwa')?.focus()
   }
@@ -142,8 +145,9 @@ export function Shopping({ d }: { d: Data }) {
       <form className="add pantry" onSubmit={submit}>
         <ProductInput id="nazwa" products={d.products} label="Produkt" placeholder="Dopisz produkt" value={name} onChange={setName} />
         <input inputMode="decimal" aria-label="Ilość" placeholder="Ilość" value={amount} onChange={(e) => setAmount(e.target.value)} autoComplete="off" enterKeyHint="done" />
-        <select aria-label="Jednostka" value={currentUnit} onChange={(e) => setUnit(e.target.value)}>{units.map((u) => <option key={u}>{u}</option>)}</select>
+        <select aria-label="Jednostka" value={currentUnit} onChange={(e) => (setUnit(e.target.value as Unit), setConversion(''))}>{units.map((u) => <option key={u}>{u}</option>)}</select>
         <button className="primary">Dodaj</button>
+        {amount.trim() && <ConversionField product={known} unit={currentUnit} value={conversion} onChange={setConversion} note="Bez tego produkt po zakupach nie trafi do zapasów." />}
       </form>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="split">
@@ -207,7 +211,7 @@ function EditRow({ d, item, close }: { d: Data; item: ShoppingItem; close: () =>
   const invalid = counted ? !amount : !name.trim() || (text.trim() !== '' && !amount)
 
   const found = findProduct(d.products, name)
-  const units = shoppingUnits(found)
+  const units: string[] = shoppingUnits(found)
   if (old && !units.includes(old.unit)) units.push(old.unit)
   const currentUnit = unit && units.includes(unit) ? unit : units[0]
 

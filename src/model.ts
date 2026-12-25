@@ -7,7 +7,7 @@ export interface Meta {
   deleted: boolean
 }
 
-export type BaseUnit = 'g' | 'ml' | 'szt.'
+export type BaseUnit = 'g' | 'ml' | 'szt.' | 'opak.'
 export type Unit = BaseUnit | 'dag' | 'kg' | 'l' | 'szklanka' | 'łyżka' | 'łyżeczka'
 
 export interface Product extends Meta {
@@ -19,7 +19,7 @@ export interface Product extends Meta {
   pack: number | null
   /** `ilosc` liczymy dokładnie, `jest` ma tylko stan „jest / nie ma” (przyprawy, olej). */
   tracking: 'ilosc' | 'jest'
-  /** Ile waży (lub ile ml ma) jedna sztuka. */
+  /** Ile waży (lub ile ml ma) jedna sztuka; dla produktu liczonego w opakowaniach: jedno opakowanie. */
   pieceWeight: number | null
   /** Ile gramów waży szklanka 250 ml. */
   glassWeight: number | null
@@ -99,7 +99,7 @@ export interface SharedFile {
   records: AppRecord[]
 }
 
-export const SCHEMA = 2
+export const SCHEMA = 3
 export const SETTINGS_ID = 'ustawienia'
 export const CATEGORIES = ['Zupa', 'Drugie danie', 'Dodatek', 'Inne']
 
@@ -134,4 +134,13 @@ export function guessSection(name: string): string {
 /** Produkty, których nie warto liczyć w gramach. */
 export function guessTracking(name: string): Product['tracking'] {
   return guessSection(name) === 'Przyprawy i oleje' || /^(mąka|cukier)/i.test(name.trim()) ? 'jest' : 'ilosc'
+}
+
+/** Jednostka, w której zwykle mówi się o produkcie; tylko podpowiedź przy pierwszym użyciu. */
+export function guessUnit(name: string): Unit {
+  const n = name.toLocaleLowerCase('pl')
+  if (/passat|puszk|puszce|koncentrat|przecier|mrożon/.test(n)) return 'opak.'
+  if (/^(cebul|czosn|papryk(?!a (słod|ostr|mielon|wędz))|cukini|brokuł|kalafior|jaj|cytryn|limonk|jabłk|banan|pomidor(?!ow)|ogór|sałat|por\b|pory\b|bułk(?!a tart)|bagiet|chleb|tortill|awokado|bakłażan|seler|kapust)/.test(n)) return 'szt.'
+  if (/^(mlek|śmietan|sok|wod[ay]|bulion|kefir)/.test(n)) return 'ml'
+  return 'g'
 }

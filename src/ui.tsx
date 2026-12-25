@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { getRecords, save, subscribe, undo, type Snapshot } from './db'
 import { buildData, suggest, type Data } from './logic/data'
 import { today } from './logic/dates'
-import type { Draft, Product } from './model'
+import { conversionFor, parseNumber } from './logic/units'
+import type { Draft, Product, Unit } from './model'
 
 /* Nawigacja w adresie (#/dania/…), żeby działał przycisk Wstecz w telefonie. */
 export const go = (path: string) => {
@@ -139,4 +140,22 @@ export function useReveal<T extends HTMLElement>() {
     ref.current?.scrollIntoView({ block: 'center' })
   }, [])
   return ref
+}
+
+/** Pyta o przelicznik, gdy produkt jest liczony w innej jednostce niż wybrana. */
+export function ConversionField({ product, unit, value, onChange, note }: { product: Product | undefined; unit: Unit; value: string; onChange: (v: string) => void; note: string }) {
+  const c = product && product.tracking === 'ilosc' ? conversionFor(product, unit) : null
+  if (!c) return null
+  return (
+    <Field label={`${product!.name}: ${c.question.charAt(0).toLowerCase()}${c.question.slice(1)}`} hint={note}>
+      <input inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} />
+    </Field>
+  )
+}
+
+/** Produkt z dopisanym przelicznikiem albo ten sam, gdy nie podano liczby. */
+export function withConversion(p: Product, unit: Unit, text: string): Product {
+  const c = p.tracking === 'ilosc' ? conversionFor(p, unit) : null
+  const n = parseNumber(text)
+  return c && n ? { ...p, [c.field]: n } : p
 }
